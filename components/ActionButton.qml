@@ -14,6 +14,8 @@ Item {
     implicitWidth: text.implicitWidth + 18
     implicitHeight: 22
     activeFocusOnTab: true
+    scale: mouse.pressed ? 0.95 : 1.0
+    Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutQuad } }
 
     Keys.onReturnPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
@@ -23,12 +25,15 @@ Item {
         color: mouse.containsMouse ? Theme.steel : "transparent"
         border.width: 1
         border.color: root.activeFocus ? Theme.ivory : Theme.steel
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
+        Behavior on border.color { ColorAnimation { duration: Theme.animMs } }
     }
     Lb {
         id: text
         anchors.centerIn: parent
         text: root.label
         color: root.primary || mouse.containsMouse ? root.accent : Theme.ash
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
     }
     MouseArea {
         id: mouse

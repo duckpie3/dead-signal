@@ -27,7 +27,7 @@ Singleton {
     readonly property var terminal: ["alacritty", "-e"]
 
     // Session commands.
-    readonly property var lockCommand:     ["qs", "-c", "deadsignal", "ipc", "call", "lock", "lock"]
+    readonly property var lockCommand:     ["qs", "-c", "dead-signal", "ipc", "call", "lock", "lock"]
     readonly property var suspendCommand:  ["systemctl", "suspend"]
     readonly property var logoutCommand:   ["hyprctl", "dispatch", "exit"]
     readonly property var rebootCommand:   ["systemctl", "reboot"]

@@ -27,8 +27,8 @@ Item {
         height: 12
         x: root.checked ? 19 : 3
         color: root.checked ? root.onColor : Theme.dust
-        Behavior on x { NumberAnimation { duration: Theme.reduceMotion ? 0 : 100 } }
-        Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 100 } }
+        Behavior on x { NumberAnimation { duration: Theme.animMs; easing.type: Easing.OutCubic } }
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
     }
 
     Rectangle {

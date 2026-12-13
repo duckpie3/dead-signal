@@ -38,15 +38,21 @@ Item {
             color: pos <= root.value
                 ? (root.warnFrom >= 0 && pos > root.warnFrom ? root.warnColor : root.color)
                 : Theme.steel
+            Behavior on color { ColorAnimation { duration: Theme.animFast } }
         }
     }
 
-    // Thumb
+    // Thumb: glides smoothly on clicks/scrolls, stays instant during active drag.
     Rectangle {
-        width: 2
+        width: sliderMouse.containsMouse || sliderMouse.pressed ? 3 : 2
         height: 18
         color: Theme.ivory
-        x: Math.max(0, Math.min(root.width - 2, (root.value - root.from) / (root.to - root.from) * root.width))
+        x: Math.max(0, Math.min(root.width - width, (root.value - root.from) / (root.to - root.from) * root.width))
+        Behavior on x {
+            enabled: !sliderMouse.pressed && !Theme.reduceMotion
+            NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic }
+        }
+        Behavior on width { NumberAnimation { duration: Theme.animFast } }
     }
 
     // Keyboard focus ring
@@ -59,7 +65,9 @@ Item {
     }
 
     MouseArea {
+        id: sliderMouse
         anchors.fill: parent
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
 
         function setFrom(mx) {

@@ -68,6 +68,7 @@ PanelWindow {
                 Cell {
                     hPad: 6
                     interactive: true
+                    active: LauncherState.open
                     onClicked: m => LauncherState.toggle()
                     Emblem {}
                 }
@@ -105,6 +106,7 @@ PanelWindow {
 
                 MediaCell {
                     id: mediaCell
+                    active: root.popup === "media"
                     onToggle: root.toggle("media")
                 }
             }
@@ -115,16 +117,19 @@ PanelWindow {
 
                 Telemetry {
                     id: telemetryCell
+                    active: root.popup === "telemetry"
                     onToggle: root.toggle("telemetry")
                 }
 
                 AudioCell {
                     id: audioCell
+                    active: root.popup === "audio"
                     onToggle: root.toggle("audio")
                 }
 
                 StatusCluster {
                     id: cluster
+                    activePopup: root.popup
                     onToggleDisplay: root.toggle("display")
                     onToggleBluetooth: root.toggle("bluetooth")
                     onToggleNet: root.toggle("net")
@@ -132,6 +137,7 @@ PanelWindow {
 
                 BatteryCell {
                     id: batteryCell
+                    active: root.popup === "battery"
                     onToggle: root.toggle("battery")
                 }
 
@@ -141,6 +147,7 @@ PanelWindow {
 
                 NotifCell {
                     id: notifCell
+                    active: root.popup === "notifs"
                     onToggle: root.toggle("notifs")
                 }
 
@@ -151,13 +158,72 @@ PanelWindow {
 
                 ClockCell {
                     id: clockCell
+                    active: root.popup === "clock"
                     onToggle: root.toggle("clock")
                 }
 
                 SessionCell {
                     id: sessionCell
+                    active: root.popup === "session"
                     onToggle: root.toggle("session")
                 }
+            }
+        }
+
+        // Boot & theme-change horizontal raster sweep across the bar.
+        Item {
+            id: barSweep
+            anchors.fill: parent
+            anchors.margins: 1
+            clip: true
+            z: 50
+
+            property real pos: -0.2
+            readonly property bool active: sweepAnim.running
+
+            function trigger() {
+                if (Theme.reduceMotion) return;
+                sweepAnim.restart();
+            }
+
+            Component.onCompleted: trigger()
+
+            Connections {
+                target: Themes
+                function onCurrentChanged() { barSweep.trigger() }
+            }
+
+            NumberAnimation {
+                id: sweepAnim
+                target: barSweep
+                property: "pos"
+                from: -0.05
+                to: 1.05
+                duration: 560
+                easing.type: Easing.OutCubic
+            }
+
+            Rectangle {
+                visible: barSweep.active
+                y: 0
+                height: parent.height
+                width: 64
+                x: barSweep.pos * parent.width - width
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(Theme.brass.r, Theme.brass.g, Theme.brass.b, 0.0) }
+                    GradientStop { position: 1.0; color: Qt.rgba(Theme.brass.r, Theme.brass.g, Theme.brass.b, 0.22) }
+                }
+            }
+
+            Rectangle {
+                visible: barSweep.active
+                y: 0
+                height: parent.height
+                width: 2
+                x: barSweep.pos * parent.width
+                color: Theme.brass
+                opacity: 0.85
             }
         }
     }

@@ -9,6 +9,7 @@ Item {
     property color bg: Theme.panel
     property color hoverBg: Theme.steel
     property bool interactive: false
+    property bool active: false
     property bool flat: false          // no surface (used for plain labels)
     property int hPad: Theme.pad
     // Inside a cluster: no own surface, only a hover fill, a divider on the left, and the
@@ -30,7 +31,7 @@ Item {
         anchors.fill: parent
         visible: !root.flat && !root.grouped
         cut: Theme.cut
-        fillColor: root.interactive && mouse.containsMouse ? root.hoverBg : root.bg
+        fillColor: root.interactive && (mouse.containsMouse || root.active) ? root.hoverBg : root.bg
     }
 
     Chamfer {
@@ -38,7 +39,23 @@ Item {
         visible: root.grouped
         cutTL: root.groupFirst ? Theme.cut : 0
         cutBR: root.groupLast ? Theme.cut : 0
-        fillColor: root.interactive && mouse.containsMouse ? root.hoverBg : "transparent"
+        fillColor: root.interactive && (mouse.containsMouse || root.active) ? root.hoverBg : "transparent"
+    }
+
+    // Active copper bar along the top edge when this cell's popup/overlay is open.
+    Rectangle {
+        visible: !root.flat && width > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 0
+        height: 2
+        width: root.active ? Math.max(0, parent.width - (root.grouped && !root.groupFirst ? 2 : Theme.cut + 2)) : 0
+        color: Theme.copper
+        Behavior on width {
+            NumberAnimation {
+                duration: Theme.animMs
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 
     Rectangle {
@@ -64,7 +81,12 @@ Item {
 
     RowLayout {
         id: row
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.interactive && mouse.pressed ? 1 : 0
         spacing: 8
+        Behavior on anchors.verticalCenterOffset {
+            NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutQuad }
+        }
     }
 }

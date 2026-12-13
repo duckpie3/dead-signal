@@ -25,6 +25,7 @@ Row {
             color: index < root.filled
                 ? (root.warnFrom >= 0 && index >= root.warnFrom ? root.warnColor : root.onColor)
                 : root.offColor
+            Behavior on color { ColorAnimation { duration: Theme.animFast } }
         }
     }
 }

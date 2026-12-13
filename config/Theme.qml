@@ -40,5 +40,8 @@ Singleton {
 
     // Motion. Set DEADSIGNAL_REDUCE_MOTION=1 in the environment to disable transitions.
     readonly property bool reduceMotion: Quickshell.env("DEADSIGNAL_REDUCE_MOTION") === "1"
-    readonly property int animMs: reduceMotion ? 0 : 120
+    readonly property int animFast: reduceMotion ? 0 : 90
+    readonly property int animMs:   reduceMotion ? 0 : 140
+    readonly property int animMed:  reduceMotion ? 0 : 240
+    readonly property int animSlow: reduceMotion ? 0 : 340
 }

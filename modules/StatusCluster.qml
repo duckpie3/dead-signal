@@ -8,6 +8,7 @@ import qs.components
 Item {
     id: root
 
+    property string activePopup: ""
     property alias brightItem: bright
     property alias btItem: bt
     property alias netItem: net
@@ -33,6 +34,7 @@ Item {
             id: bright
             grouped: true
             hPad: 9
+            active: root.activePopup === "display"
             groupFirst: root.shown[0] === bright
             groupLast: root.shown[root.shown.length - 1] === bright
             onToggle: root.toggleDisplay()
@@ -42,6 +44,7 @@ Item {
             id: bt
             grouped: true
             hPad: 9
+            active: root.activePopup === "bluetooth"
             groupFirst: root.shown[0] === bt
             groupLast: root.shown[root.shown.length - 1] === bt
             onToggle: root.toggleBluetooth()
@@ -51,6 +54,7 @@ Item {
             id: net
             grouped: true
             hPad: 9
+            active: root.activePopup === "net"
             groupFirst: root.shown[0] === net
             groupLast: root.shown[root.shown.length - 1] === net
             onToggle: root.toggleNet()

@@ -25,44 +25,66 @@ Item {
     readonly property var shown: mon ? mon.activeWorkspace : Hyprland.focusedWorkspace
     readonly property int activeIndex: shown && shown.id >= 1 && shown.id <= Config.workspaceCount ? shown.id - 1 : -1
 
-    // The highlight: `goal` is where it belongs, `pos` is where it is. It is drawn on a 6 px grid
-    // while it travels, so it moves in steps like the rest of the pixel system.
+    // The highlight glides smoothly with OutQuart easing and subtle kinetic stretch in transit.
     readonly property real stride: 31
     readonly property real goal: Math.max(0, activeIndex) * stride
     property real pos: 0
+    property real trail: 0
     property bool ready: false
     readonly property bool moving: Math.abs(pos - goal) > 0.5
 
     onGoalChanged: {
         slide.stop();
+        trailSlide.stop();
         if (!ready || Theme.reduceMotion) {
             pos = goal;
+            trail = goal;
             ready = activeIndex >= 0;
             return;
         }
         const d = Math.max(1, Math.abs(goal - pos) / stride);
+        const dur = Math.min(320, 175 + 32 * (d - 1));
         slide.from = pos;
         slide.to = goal;
-        slide.duration = Math.min(400, 160 + 50 * (d - 1));
+        slide.duration = dur;
         slide.start();
+
+        trailSlide.from = trail;
+        trailSlide.to = goal;
+        trailSlide.duration = Math.min(390, dur + 70);
+        trailSlide.start();
     }
-    Component.onCompleted: { pos = goal; ready = activeIndex >= 0; }
-    onActiveIndexChanged: if (!ready && activeIndex >= 0) { pos = goal; ready = true; }
+    Component.onCompleted: { pos = goal; trail = goal; ready = activeIndex >= 0; }
+    onActiveIndexChanged: if (!ready && activeIndex >= 0) { pos = goal; trail = goal; ready = true; }
 
     NumberAnimation {
         id: slide
         target: root
         property: "pos"
-        easing.type: Easing.Linear
+        easing.type: Easing.OutQuart
+    }
+
+    NumberAnimation {
+        id: trailSlide
+        target: root
+        property: "trail"
+        easing.type: Easing.OutCubic
     }
 
     Item {
         visible: root.activeIndex >= 0
-        x: root.moving ? Math.round(root.pos / 6) * 6 : root.goal
-        width: 30
+        readonly property real leadX: root.pos
+        readonly property real lagX: root.pos >= root.trail
+            ? Math.max(root.trail, root.pos - 16)
+            : Math.min(root.trail, root.pos + 16)
+        x: Math.min(leadX, lagX)
+        width: 30 + Math.abs(leadX - lagX)
         height: parent.height
 
-        Rectangle { anchors.fill: parent; color: Theme.steel }
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.steel
+        }
         Rectangle {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: 2
@@ -86,8 +108,7 @@ Item {
                 readonly property var ws: Hyprland.workspaces.values.find(w => w.id === cell.n)
 
                 readonly property bool active: root.activeIndex === index
-                // the numeral lights up when the highlight has arrived
-                readonly property bool lit: active && !root.moving
+                readonly property bool lit: active && Math.abs(root.pos - root.goal) < 12
                 readonly property bool urgent: !active && !!ws && ws.urgent === true
                 readonly property bool occupied: !active && !urgent && !!ws
 
@@ -102,12 +123,14 @@ Item {
 
                 // occupied / urgent pixel
                 Rectangle {
-                    visible: cell.urgent || cell.occupied
                     x: parent.width - 5
                     y: 4
                     width: 2
                     height: 2
+                    opacity: cell.urgent || cell.occupied ? 1 : 0
                     color: cell.urgent ? Theme.copper : Theme.teal
+                    Behavior on opacity { NumberAnimation { duration: Theme.animMs } }
+                    Behavior on color { ColorAnimation { duration: Theme.animMs } }
                 }
 
                 Mono {
@@ -118,6 +141,7 @@ Item {
                          : cell.urgent ? Theme.copper
                          : mouse.containsMouse ? Theme.ivory
                          : Theme.dust
+                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
                 }
 
                 MouseArea {

@@ -17,33 +17,87 @@ Item {
     width: 360
     implicitWidth: 360
     implicitHeight: body.implicitHeight + 2
+    clip: true
+
+    property real showP: Theme.reduceMotion ? 1 : 0
+    property bool dismissing: false
+
+    Component.onCompleted: if (!Theme.reduceMotion) enterAnim.start()
+
+    NumberAnimation {
+        id: enterAnim
+        target: root
+        property: "showP"
+        from: 0
+        to: 1
+        duration: Theme.animMed
+        easing.type: Easing.OutQuart
+    }
+
+    NumberAnimation {
+        id: exitAnim
+        target: root
+        property: "showP"
+        to: 0
+        duration: Theme.reduceMotion ? 0 : 150
+        easing.type: Easing.InCubic
+        onFinished: {
+            root.rec.read = true;
+            root.rec.toast = false;
+        }
+    }
 
     function hide() {
-        root.rec.read = true;
-        root.rec.toast = false;
+        if (root.dismissing) return;
+        root.dismissing = true;
+        if (Theme.reduceMotion) {
+            root.rec.read = true;
+            root.rec.toast = false;
+            return;
+        }
+        enterAnim.stop();
+        exitAnim.start();
     }
 
-    Chamfer { anchors.fill: parent; cut: 8; fillColor: Theme.steel }
-    Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 7; fillColor: Theme.panel }
+    Item {
+        id: card
+        width: root.width
+        height: root.height
+        x: Math.round((1 - root.showP) * 32)
+        opacity: root.showP
 
-    // Hovering holds the countdown; clicking the card hides it.
-    HoverHandler {
-        id: hover
-        onHoveredChanged: root.rec.paused = hovered
-    }
+        Chamfer { anchors.fill: parent; cut: 8; fillColor: Theme.steel }
+        Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 7; fillColor: Theme.panel }
 
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.hide()
-    }
+        // Hovering holds the countdown; clicking the card hides it.
+        HoverHandler {
+            id: hover
+            onHoveredChanged: root.rec.paused = hovered
+        }
 
-    ColumnLayout {
-        id: body
-        x: 1
-        y: 1
-        width: parent.width - 2
-        spacing: 0
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.hide()
+        }
+
+        // Brief arrival scanline pulse across the top edge.
+        Rectangle {
+            visible: enterAnim.running
+            x: 8
+            y: 1
+            height: 2
+            width: Math.max(0, (parent.width - 16) * root.showP)
+            color: root.tint
+            opacity: 1 - root.showP * 0.65
+        }
+
+        ColumnLayout {
+            id: body
+            x: 1
+            y: 1
+            width: parent.width - 2
+            spacing: 0
 
         // Copper bar on critical toasts, inset past the chamfer.
         Rectangle {
@@ -116,12 +170,14 @@ Item {
                         color: actMouse.containsMouse ? Theme.steel : "transparent"
                         border.width: 1
                         border.color: Theme.steel
+                        Behavior on color { ColorAnimation { duration: Theme.animMs } }
                     }
                     Lb {
                         id: label
                         anchors.centerIn: parent
                         text: act.modelData.text
                         color: act.index === 0 || actMouse.containsMouse ? Theme.ivory : Theme.ash
+                        Behavior on color { ColorAnimation { duration: Theme.animMs } }
                     }
                     MouseArea {
                         id: actMouse
@@ -159,6 +215,7 @@ Item {
                         implicitHeight: 2
                         color: root.rec.duration > 0 && index < Math.ceil(root.rec.remaining / root.rec.duration * 30)
                             ? Theme.ash : Theme.steel
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
                     }
                 }
             }
@@ -170,5 +227,6 @@ Item {
                 color: root.rec.duration > 0 ? Theme.dust : Theme.copper
             }
         }
+    }
     }
 }

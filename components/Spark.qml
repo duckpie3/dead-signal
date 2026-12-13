@@ -26,6 +26,8 @@ Row {
                 width: parent.width
                 height: Math.round(root.minH + (root.maxH - root.minH) * parent.v)
                 color: root.colorFn(parent.v)
+                Behavior on height { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Theme.animMs } }
             }
         }
     }

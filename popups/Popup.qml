@@ -26,10 +26,10 @@ PopupWindow {
     anchor.margins.top: Config.barAtBottom ? 0 : 8
     anchor.margins.bottom: Config.barAtBottom ? 8 : 0
 
-    visible: open
+    visible: open || reveal.closing
     color: "transparent"
     implicitWidth: panelWidth
-    implicitHeight: body.implicitHeight + 2
+    implicitHeight: Math.max(1, body.implicitHeight + 2)
 
     HyprlandFocusGrab {
         windows: [root, root.bar]
@@ -38,8 +38,13 @@ PopupWindow {
     }
 
     ScanReveal {
+        id: reveal
         anchors.fill: parent
         active: root.open
+        reverseOnClose: true
+        fromBottom: Config.barAtBottom
+        duration: Theme.reduceMotion ? 0 : 280
+        closeDuration: Theme.reduceMotion ? 0 : 150
         focus: true
         Keys.onEscapePressed: root.dismissed()
 

@@ -52,8 +52,8 @@ Item {
         id: anim
         target: card
         property: "pos"
-        duration: Theme.reduceMotion ? 0 : 340
-        easing.type: Easing.OutCubic
+        duration: Theme.reduceMotion ? 0 : 380
+        easing.type: Easing.OutQuart
     }
 
     width: 336
@@ -117,11 +117,12 @@ Item {
         }
     }
 
-    // Copper bar on the highlighted card.
+    // Copper bar on the highlighted card, expanding cleanly from center as it locks in.
     Rectangle {
-        x: 12
+        readonly property real fullW: parent.width - 13
+        x: 12 + (fullW - width) / 2
         y: 1
-        width: parent.width - 13
+        width: fullW * card.hl
         height: 3
         color: Theme.copper
         opacity: card.hl

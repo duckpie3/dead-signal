@@ -32,12 +32,57 @@ Cell {
     Glyph {
         path: Media.playing ? Icons.pause : Icons.play
         color: Media.playing ? Theme.teal : Theme.ash
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
+    }
+
+    // Subtle 3-bar pixel equalizer while playing.
+    Row {
+        spacing: 1
+        visible: Media.playing && !Theme.reduceMotion
+        Layout.alignment: Qt.AlignVCenter
+
+        Repeater {
+            model: [
+                { lo: 3, hi: 9, ms: 340 },
+                { lo: 2, hi: 10, ms: 460 },
+                { lo: 3, hi: 8, ms: 390 }
+            ]
+            Item {
+                id: eqBar
+                required property var modelData
+                width: 2
+                height: 10
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: 2
+                    height: eqBar.modelData.lo
+                    color: Theme.teal
+                    SequentialAnimation on height {
+                        running: Media.playing && root.visible && !Theme.reduceMotion
+                        loops: Animation.Infinite
+                        NumberAnimation {
+                            from: eqBar.modelData.lo
+                            to: eqBar.modelData.hi
+                            duration: eqBar.modelData.ms
+                            easing.type: Easing.InOutSine
+                        }
+                        NumberAnimation {
+                            from: eqBar.modelData.hi
+                            to: eqBar.modelData.lo
+                            duration: eqBar.modelData.ms
+                            easing.type: Easing.InOutSine
+                        }
+                    }
+                }
+            }
+        }
     }
 
     Marquee {
         Layout.preferredWidth: Math.min(150, implicitWidth)
         text: Media.title
         color: Media.playing ? Theme.ivory : Theme.ash
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
     }
 
     Marquee {
@@ -61,6 +106,8 @@ Cell {
             width: parent.width * Media.pct
             height: 2
             color: Media.playing ? Theme.teal : Theme.dust
+            Behavior on width { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: Theme.animMs } }
         }
     }
 }

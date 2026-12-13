@@ -16,23 +16,27 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: root.active ? Theme.steel : (mouse.containsMouse ? Theme.steel : "transparent")
+        color: root.active || mouse.containsMouse ? Theme.steel : "transparent"
         opacity: root.active ? 1 : 0.6
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
+        Behavior on opacity { NumberAnimation { duration: Theme.animMs } }
     }
 
-    // Copper bar on the active tab.
+    // Copper bar on the active tab, expanding smoothly from center.
     Rectangle {
-        visible: root.active
-        width: parent.width
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: root.active ? parent.width : 0
         height: 2
         color: Theme.copper
+        Behavior on width { NumberAnimation { duration: Theme.animMs; easing.type: Easing.OutCubic } }
     }
 
     Lb {
         id: text
         anchors.centerIn: parent
         text: root.label
-        color: root.active ? Theme.ivory : Theme.dust
+        color: root.active ? Theme.ivory : (mouse.containsMouse ? Theme.ash : Theme.dust)
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
     }
 
     MouseArea {

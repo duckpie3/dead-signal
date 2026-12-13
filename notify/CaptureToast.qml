@@ -15,24 +15,49 @@ Item {
     width: 360
     implicitWidth: 360
     implicitHeight: visible ? body.implicitHeight + 2 : 0
+    clip: true
 
-    Chamfer { anchors.fill: parent; cut: 8; fillColor: Theme.steel }
-    Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 7; fillColor: Theme.panel }
-
-    HoverHandler { onHoveredChanged: Capture.toastPaused = hovered }
-
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: Capture.closeToast()
+    property real showP: 1
+    onTChanged: {
+        if (t !== null) {
+            if (Theme.reduceMotion) { showP = 1; return; }
+            enterAnim.restart();
+        }
     }
 
-    ColumnLayout {
-        id: body
-        x: 1
-        y: 1
-        width: parent.width - 2
-        spacing: 0
+    NumberAnimation {
+        id: enterAnim
+        target: root
+        property: "showP"
+        from: 0
+        to: 1
+        duration: Theme.animMed
+        easing.type: Easing.OutQuart
+    }
+
+    Item {
+        width: root.width
+        height: root.height
+        x: Math.round((1 - root.showP) * 32)
+        opacity: root.showP
+
+        Chamfer { anchors.fill: parent; cut: 8; fillColor: Theme.steel }
+        Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 7; fillColor: Theme.panel }
+
+        HoverHandler { onHoveredChanged: Capture.toastPaused = hovered }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Capture.closeToast()
+        }
+
+        ColumnLayout {
+            id: body
+            x: 1
+            y: 1
+            width: parent.width - 2
+            spacing: 0
 
         RowLayout {
             Layout.fillWidth: true
@@ -186,6 +211,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: 2
                         color: index < Math.ceil(Capture.toastLeft / Capture.toastTotal * 30) ? Theme.ash : Theme.steel
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
                     }
                 }
             }
@@ -196,5 +222,6 @@ Item {
                 text: Math.ceil(Capture.toastLeft / 1000) + "s"
             }
         }
+    }
     }
 }

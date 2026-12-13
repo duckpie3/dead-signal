@@ -21,13 +21,13 @@ PanelWindow {
     readonly property bool shown: LauncherState.open
         && (Hyprland.focusedMonitor === null || Hyprland.monitorFor(modelData) === Hyprland.focusedMonitor)
 
-    visible: shown
+    visible: shown || panel.closing
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "deadsignal-launcher"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // ── State ─────────────────────────────────────────────
     readonly property var modes: ["apps", "cmd", "calc", "win", "clip", "emoji"]
@@ -288,19 +288,43 @@ PanelWindow {
         input.forceActiveFocus();
     }
 
-    // ── Click outside closes ──────────────────────────────
+    // ── Backdrop scrim & click outside closes ─────────────
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.dim(0.36)
+        opacity: win.shown ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation {
+                duration: win.shown ? Theme.animMed : (Theme.reduceMotion ? 0 : 150)
+                easing.type: win.shown ? Easing.OutCubic : Easing.InCubic
+            }
+        }
+    }
+
     MouseArea {
         anchors.fill: parent
+        enabled: win.shown
         onClicked: LauncherState.hide()
     }
 
     ScanReveal {
         id: panel
         active: win.shown
+        reverseOnClose: true
+        duration: Theme.reduceMotion ? 0 : 290
+        closeDuration: Theme.reduceMotion ? 0 : 150
         width: 640
         height: column.implicitHeight + 2
         x: Math.round((parent.width - width) / 2)
         y: Math.round(parent.height * 0.16)
+
+        Behavior on height {
+            enabled: panel.settled && !Theme.reduceMotion
+            NumberAnimation {
+                duration: Theme.animMs
+                easing.type: Easing.OutCubic
+            }
+        }
 
         // Swallow clicks that land on the panel background.
         MouseArea { anchors.fill: parent }
@@ -345,7 +369,16 @@ PanelWindow {
                         font.pixelSize: 15
                         clip: true
                         focus: true
-                        cursorDelegate: Rectangle { width: 2; color: Theme.copper }
+                        cursorDelegate: Rectangle {
+                            width: 2
+                            color: Theme.copper
+                            SequentialAnimation on opacity {
+                                running: win.shown && !Theme.reduceMotion
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 1.0; to: 0.25; duration: 520; easing.type: Easing.InOutSine }
+                                NumberAnimation { from: 0.25; to: 1.0; duration: 520; easing.type: Easing.InOutSine }
+                            }
+                        }
                         onTextChanged: win.sel = 0
 
                         Text {

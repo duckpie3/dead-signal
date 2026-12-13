@@ -35,5 +35,12 @@ Item {
         width: root.pixel
         height: root.pixel
         color: Theme.copper
+
+        SequentialAnimation on opacity {
+            running: root.visible && !Theme.reduceMotion
+            loops: Animation.Infinite
+            NumberAnimation { from: 1.0; to: 0.45; duration: 1300; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 0.45; to: 1.0; duration: 1300; easing.type: Easing.InOutSine }
+        }
     }
 }

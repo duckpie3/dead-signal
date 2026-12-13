@@ -17,13 +17,44 @@ PanelWindow {
     readonly property bool shown: Wallpapers.open
         && (Hyprland.focusedMonitor === null || Hyprland.monitorFor(modelData) === Hyprland.focusedMonitor)
 
-    visible: shown
+    property real showP: 0
+    onShownChanged: {
+        if (shown) {
+            win.scale = Wallpapers.fit;
+            win.jumpToCurrent();
+            keys.forceActiveFocus();
+            hideAnim.stop();
+            if (Theme.reduceMotion) { showAnim.stop(); showP = 1; }
+            else {
+                showAnim.stop();
+                showAnim.from = showP;
+                showAnim.to = 1;
+                showAnim.duration = Math.max(100, Math.round(280 * (1 - showP)));
+                showAnim.start();
+            }
+        } else {
+            showAnim.stop();
+            if (Theme.reduceMotion) { hideAnim.stop(); showP = 0; }
+            else {
+                hideAnim.stop();
+                hideAnim.from = showP;
+                hideAnim.to = 0;
+                hideAnim.duration = Math.max(80, Math.round(180 * showP));
+                hideAnim.start();
+            }
+        }
+    }
+
+    NumberAnimation { id: showAnim; target: win; property: "showP"; easing.type: Easing.OutCubic }
+    NumberAnimation { id: hideAnim; target: win; property: "showP"; easing.type: Easing.InCubic }
+
+    visible: shown || showP > 0.005
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "deadsignal-wallpaper"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // ── State ─────────────────────────────────────────────
     readonly property var items: Wallpapers.items
@@ -47,13 +78,6 @@ PanelWindow {
         Qt.callLater(() => { win.animate = true; });
     }
 
-    onShownChanged: {
-        if (shown) {
-            win.scale = Wallpapers.fit;
-            win.jumpToCurrent();
-            keys.forceActiveFocus();
-        }
-    }
     onCountChanged: if (shown) win.jumpToCurrent()
 
     function go(delta) {
@@ -103,6 +127,8 @@ PanelWindow {
         id: keys
         anchors.fill: parent
         focus: true
+        opacity: win.showP
+        scale: Theme.reduceMotion ? 1.0 : (0.985 + 0.015 * win.showP)
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Right) win.go(1);
@@ -117,17 +143,51 @@ PanelWindow {
             event.accepted = true;
         }
 
-        // Preview of the highlighted wallpaper, darkened flat. No blur.
+        // Double-buffered preview of the highlighted wallpaper for smooth crossfades.
         Rectangle { anchors.fill: parent; color: Theme.stage }
-        Image {
+        Item {
+            id: bgCrossfade
             anchors.fill: parent
-            asynchronous: true
-            cache: false
-            visible: win.cur !== null
-            source: win.cur ? Wallpapers.url(win.cur.path) : ""
-            fillMode: win.scale === "fill" ? Image.PreserveAspectCrop
-                    : win.scale === "fit" ? Image.PreserveAspectFit : Image.Tile
-            sourceSize: win.scale === "tile" ? Qt.size(0, 0) : Qt.size(Math.max(win.width, win.height), Math.max(win.width, win.height))
+            property int activeSlot: 0
+            property string targetUrl: win.cur ? Wallpapers.url(win.cur.path) : ""
+
+            Component.onCompleted: {
+                if (targetUrl !== "") bg0.source = targetUrl;
+            }
+            onTargetUrlChanged: {
+                if (targetUrl === "") return;
+                const next = activeSlot === 0 ? 1 : 0;
+                if (next === 0) bg0.source = targetUrl;
+                else bg1.source = targetUrl;
+                // If already ready/cached, switch immediately; otherwise wait for Image.Ready.
+                const img = next === 0 ? bg0 : bg1;
+                if (img.status === Image.Ready) activeSlot = next;
+            }
+
+            Image {
+                id: bg0
+                anchors.fill: parent
+                asynchronous: true
+                cache: false
+                opacity: bgCrossfade.activeSlot === 0 && win.cur !== null ? 1 : 0
+                fillMode: win.scale === "fill" ? Image.PreserveAspectCrop
+                        : win.scale === "fit" ? Image.PreserveAspectFit : Image.Tile
+                sourceSize: win.scale === "tile" ? Qt.size(0, 0) : Qt.size(Math.max(win.width, win.height), Math.max(win.width, win.height))
+                onStatusChanged: if (status === Image.Ready && String(source) === bgCrossfade.targetUrl) bgCrossfade.activeSlot = 0
+                Behavior on opacity { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+            }
+            Image {
+                id: bg1
+                anchors.fill: parent
+                asynchronous: true
+                cache: false
+                opacity: bgCrossfade.activeSlot === 1 && win.cur !== null ? 1 : 0
+                fillMode: win.scale === "fill" ? Image.PreserveAspectCrop
+                        : win.scale === "fit" ? Image.PreserveAspectFit : Image.Tile
+                sourceSize: win.scale === "tile" ? Qt.size(0, 0) : Qt.size(Math.max(win.width, win.height), Math.max(win.width, win.height))
+                onStatusChanged: if (status === Image.Ready && String(source) === bgCrossfade.targetUrl) bgCrossfade.activeSlot = 1
+                Behavior on opacity { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+            }
         }
         Rectangle { anchors.fill: parent; color: Theme.dim(0.8) }
 
@@ -264,6 +324,8 @@ PanelWindow {
                     color: here ? Theme.ivory
                          : (win.appliedIndex >= 0 && index === win.bucket(win.appliedIndex)) ? Theme.teal
                          : Theme.steel
+                    Behavior on height { NumberAnimation { duration: Theme.animMs; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Theme.animMs } }
                 }
             }
         }
@@ -279,6 +341,8 @@ PanelWindow {
                 width: 36
                 height: 36
                 activeFocusOnTab: false
+                scale: navMouse.pressed ? 0.93 : 1.0
+                Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutQuad } }
 
                 Chamfer { anchors.fill: parent; cut: 6; fillColor: Theme.steel }
                 Chamfer {
@@ -343,6 +407,7 @@ PanelWindow {
             y: parent.height - 36 - height + 1
             font.pixelSize: 10
             color: win.applied ? Theme.sage : Theme.dust
+            Behavior on color { ColorAnimation { duration: Theme.animMs } }
             text: win.applied && win.cur ? "APPLIED · " + win.cur.name.toUpperCase() : "LIVE PREVIEW"
             elide: Text.ElideRight
             width: Math.min(implicitWidth, 360)

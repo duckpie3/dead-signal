@@ -19,6 +19,9 @@ Item {
     implicitHeight: implicitWidth
     activeFocusOnTab: true
     opacity: enabled ? 1 : 0.4
+    scale: enabled && mouse.pressed ? 0.94 : 1.0
+    Behavior on scale { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutQuad } }
+    Behavior on opacity { NumberAnimation { duration: Theme.animMs } }
 
     Keys.onReturnPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
@@ -33,14 +36,25 @@ Item {
             : (mouse.containsMouse ? Theme.panel : Theme.bg)
     }
 
-    Rectangle { visible: root.bar.a > 0; x: 1; y: 1; width: parent.width - 2; height: 2; color: root.bar }
-    Rectangle { x: 5; y: 4; width: 2; height: 2; color: root.mark; visible: root.mark.a > 0 }
+    Rectangle {
+        visible: root.bar.a > 0
+        x: 1; y: 1; width: parent.width - 2; height: 2
+        color: root.bar
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
+    }
+    Rectangle {
+        x: 5; y: 4; width: 2; height: 2
+        color: root.mark
+        visible: root.mark.a > 0
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
+    }
 
     Glyph {
         anchors.centerIn: parent
         path: root.path
         color: root.color
         size: root.big ? 20 : 15
+        Behavior on color { ColorAnimation { duration: Theme.animMs } }
     }
 
     Mono {
