@@ -12,7 +12,7 @@ Item {
     implicitHeight: 52
 
     readonly property color tint: {
-        const p = LockState.phase;
+        const p = LockTrace.phase;
         return p === "checking" ? Theme.brass : p === "denied" ? Theme.rust
             : (p === "granted" || p === "opening") ? Theme.sage : Theme.teal;
     }
@@ -30,7 +30,7 @@ Item {
             function onRevChanged() { canvas.requestPaint() }
         }
         Connections {
-            target: LockState
+            target: LockTrace
             function onPhaseChanged() { canvas.requestPaint() }
         }
         Component.onCompleted: requestPaint()

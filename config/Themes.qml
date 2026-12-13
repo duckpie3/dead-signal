@@ -13,7 +13,7 @@ import QtQuick
 Singleton {
     id: root
 
-    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/deadsignal"
+    readonly property string stateDir: Quickshell.env("DEADSIGNAL_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/deadsignal")
     readonly property string dir: Quickshell.shellPath("themes")
 
     // Every colour a theme sets. `ivory` is the primary text colour, `stage` the backdrop behind

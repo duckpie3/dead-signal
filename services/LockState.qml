@@ -151,6 +151,10 @@ Singleton {
         }
     }
 
+    // The oscilloscope follows this screen.
+    Binding { target: LockTrace; property: "phase"; value: root.phase }
+    Binding { target: LockTrace; property: "running"; value: root.locked || root.curtain }
+
     // PAM-BEGIN
     PamContext {
         id: pam

@@ -6,6 +6,8 @@ import QtQuick
 // The lock screen's oscilloscope. One buffer of 102 samples scrolls left every 30 ms. A key press
 // starts a damped burst, so the trace is a picture of the typing. It lives here, not in the
 // lock scene, because the lock surface and the unlock overlay both draw it and must agree.
+// The login screen uses it too: whoever owns the screen sets `phase` and `running` (LockState and
+// GreeterState each bind them), so this file knows nothing about either.
 Singleton {
     id: root
 
@@ -19,6 +21,8 @@ Singleton {
     property real fr: 1.15
     property var pending: null
     property string last: "idle"
+    property string phase: "idle"             // idle | typing | checking | denied | granted | opening …
+    property bool running: false              // a screen that draws the trace is up
 
     function reset() {
         root.wave = new Array(102).fill(0);
@@ -34,7 +38,7 @@ Singleton {
     function backspace() { root.pending = { amp: 6, sg: -1, fr: 1.12 } }
 
     function step() {
-        const p = LockState.phase;
+        const p = root.phase;
         const live = p === "typing" || p === "checking" || p === "denied" || p === "granted" || p === "opening";
         if (!live) {
             if (root.en !== 0 || root.wave.some(v => v !== 0)) {
@@ -78,7 +82,7 @@ Singleton {
     Timer {
         interval: 30
         repeat: true
-        running: LockState.locked || LockState.curtain
+        running: root.running
         onTriggered: root.step()
     }
 }

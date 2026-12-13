@@ -220,6 +220,41 @@ Try it with a second TTY (Ctrl+Alt+F3) logged in first. If the lock ever fails t
 run `pkill quickshell` there and start the shell again: the compositor keeps the screen locked until a
 lock client unlocks it, so restart it and enter your password normally.
 
+
+## Login screen
+
+The screen you see at boot, before you are logged in. It is a separate entry point, `greeter.qml`, that runs
+as a [greetd](https://sr.ht/~kennylevinsen/greetd/) greeter (Quickshell's `Quickshell.Services.Greetd`), so it does
+not touch the desktop shell. It shares the theme, components and oscilloscope with the lock screen: the same
+emblem hero, the account, the trace under it, and the copper line that draws the screen in and clears it.
+
+Type your password and press Enter. Esc clears. Accounts are listed when there is more than one (normal
+accounts, uid 1000 up; set `Config.greeterUsers` to choose), and each account remembers the session it used
+last. Sessions come from `/usr/share/wayland-sessions` plus a TTY entry (`Config.greeterTty`). The corner
+buttons reboot and shut down, with a second click to confirm. Keys: Tab next account, Shift+Tab next session.
+Three wrong passwords lock the screen for 30 s (`Config.lockoutAfter`, `Config.lockoutSeconds`).
+When the password is accepted the line sweeps the screen clear and greetd starts the session.
+
+Try it from your normal session first; nothing is started, the password is `signal`, Ctrl+Q quits:
+
+```
+DEADSIGNAL_GREETER_DEMO=1 qs -p ~/.config/quickshell/deadsignal/greeter.qml
+```
+
+To use it for real (needs `greetd`, and Hyprland as the greeter's own compositor):
+
+```
+sudo sh scripts/greeter.sh install
+```
+
+That copies the config to `/usr/local/share/deadsignal-greeter`, makes `/var/lib/deadsignal-greeter` for
+the greeter's state, writes `/etc/greetd/deadsignal-hyprland.lua` (or `.conf` on Hyprland older than 0.55; force one with `FORMAT=lua` or `FORMAT=conf`) and prints the lines to add to
+`/etc/greetd/config.toml` (it never edits that file). Set your keyboard layout in the Hyprland file it wrote.
+The greeter cannot read your home, so it shows the theme and wallpaper you had when you last ran
+`sudo sh scripts/greeter.sh sync`. Run it again after changing either (or set `Config.greeterWallpaper`).
+Reboot and shut down use `Config.rebootCommand` and `Config.shutdownCommand`. Keep a second TTY open
+(Ctrl+Alt+F3) the first time you reboot into it. I could not run it under a real greetd, so check that first.
+
 ## Bluetooth, display, power profile, airplane mode
 
 Each of these lives in the popup of the cell it belongs to, so nothing is controlled from two places.
@@ -330,13 +365,15 @@ capture/           CaptureWindow (screenshot and colour picker overlay)
 osd/               OsdWindow
 wallpaper/         WallpaperWindow, WallCard
 lock/              LockSurface, LockScene, UnlockOverlay, Trace, CornerMark
+greeter.qml        login screen entry point (greetd)
+greeter/           GreeterWindow, GreeterScene, Chip
 pam/               password.conf (PAM stack for the lock screen)
 launcher/          LauncherWindow, ResultRow, ActionRow, PinTile, CalcView, Fuzzy.js, Calc.js
 components/        Cell, Chamfer, SegMeter, SegSlider, Spark, DotClock, Glyph …
-services/          LauncherStore, Capture, Pomodoro, Clip, Emoji, Media, Bt, NightLight, Airplane, Audio, Net, Stats, Brightness, HyprInfo, Time, Apps, LauncherState, Notifs, Weather, Osd, Wallpapers, LockState, LockTrace
+services/          LauncherStore, Capture, Pomodoro, Clip, Emoji, Media, Bt, NightLight, Airplane, Audio, Net, Stats, Brightness, HyprInfo, Time, Apps, LauncherState, Notifs, Weather, Osd, Wallpapers, LockState, LockTrace, GreeterState
 config/            Config (your settings), Theme (tokens) and Themes (loader)
 themes/            one file per colour theme
-scripts/           netinfo.sh (nmcli), ping.sh, sysinfo.sh (freq, temp, disk, top), wallpapers.sh
+scripts/           netinfo.sh (nmcli), ping.sh, sysinfo.sh (freq, temp, disk, top), wallpapers.sh, themes.sh, users.sh, sessions.sh, greeter.sh
 ```
 
 ## Notes

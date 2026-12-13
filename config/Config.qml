@@ -123,4 +123,15 @@ Singleton {
     // After this many wrong passwords in a row the lock screen refuses input for lockoutSeconds.
     readonly property int lockoutAfter: 3
     readonly property int lockoutSeconds: 30
+
+    // ── Login screen (greetd) ─────────────────────────────
+    // The screen shown at boot. It reuses lockDim, lockoutAfter and lockoutSeconds from above.
+    // Accounts offered: leave empty to list every normal account (uid 1000 and up, with a login shell).
+    readonly property var greeterUsers: []
+    // Wallpaper behind it. Empty uses the copy that `scripts/greeter.sh sync` makes of your current one.
+    readonly property string greeterWallpaper: ""
+    // Add a TTY entry (a login shell, no desktop) to the session chips.
+    readonly property bool greeterTty: true
+    // Used only if no session files are found in /usr/share/wayland-sessions.
+    readonly property var greeterFallbackSession: ["Hyprland"]
 }
