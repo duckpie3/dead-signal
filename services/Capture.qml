@@ -54,7 +54,7 @@ Singleton {
         if (root.open || root.busy) return;
         if (kind === "pick" && Config.pickerBackend === "hyprpicker") {
             root.busy = true;
-            LauncherState.hide();
+            LauncherState.hideImmediate();
             hyprpickerDelay.restart();
             return;
         }
@@ -62,8 +62,8 @@ Singleton {
         root.kind = kind;
         root.mode = mode;
         root.closeToast();
-        LauncherState.hide();
-        // Give the launcher a moment to leave the screen before the frame is grabbed.
+        LauncherState.hideImmediate();
+        // Give the compositor a moment to finish unmapping the launcher before grabbing.
         grabDelay.restart();
     }
 

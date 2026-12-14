@@ -21,7 +21,7 @@ PanelWindow {
     readonly property bool shown: LauncherState.open
         && (Hyprland.focusedMonitor === null || Hyprland.monitorFor(modelData) === Hyprland.focusedMonitor)
 
-    visible: shown || panel.closing
+    visible: shown || (panel.closing && !LauncherState.instantClose)
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -132,16 +132,16 @@ PanelWindow {
     // matches, the text is offered as a shell command instead.
     readonly property var actionDefs: [
         { section: "Capture", name: "Screenshot region", desc: "Drag an area · saved and copied", icon: Icons.crop,
-          key: Config.actionKeys.region, words: "screenshot capture snip area crop select",
+          key: Config.actionKeys.region, instant: true, words: "screenshot capture snip area crop select",
           run: () => Capture.screenshot("region") },
         { section: "Capture", name: "Screenshot screen", desc: "The focused monitor", icon: Icons.monitor,
-          key: Config.actionKeys.screen, words: "screenshot capture monitor display full",
+          key: Config.actionKeys.screen, instant: true, words: "screenshot capture monitor display full",
           run: () => Capture.screenshot("screen") },
         { section: "Capture", name: "Screenshot window", desc: "Pick a window", icon: Icons.appWindow,
-          key: Config.actionKeys.window, words: "screenshot capture window app",
+          key: Config.actionKeys.window, instant: true, words: "screenshot capture window app",
           run: () => Capture.screenshot("window") },
         { section: "Capture", name: "Pick colour", desc: "Click a pixel · hex goes to the clipboard", icon: Icons.pipette,
-          key: Config.actionKeys.picker, words: "color colour picker eyedropper hex pipette",
+          key: Config.actionKeys.picker, instant: true, words: "color colour picker eyedropper hex pipette",
           run: () => Capture.pick() },
         { section: "Wallpaper", name: "Wallpaper picker", desc: "Preview your wallpapers · Enter to set", icon: Icons.image,
           key: Config.actionKeys.wallpaper, words: "wallpaper background backdrop image picture change",
@@ -235,7 +235,10 @@ PanelWindow {
     readonly property bool noMatch: mode === "apps" && term !== "" && results.length === 0
 
     function run(item) {
-        if (!item.keep) LauncherState.hide();
+        if (!item.keep) {
+            if (item.instant) LauncherState.hideImmediate();
+            else LauncherState.hide();
+        }
         item.run();
     }
 
@@ -289,13 +292,21 @@ PanelWindow {
     }
 
     // ── Backdrop scrim & click outside closes ─────────────
+    Connections {
+        target: LauncherState
+        function onInstantCloseChanged() {
+            if (LauncherState.instantClose) panel.snapClosed();
+        }
+    }
+
     Rectangle {
         anchors.fill: parent
         color: Theme.dim(0.36)
         opacity: win.shown ? 1 : 0
         Behavior on opacity {
+            enabled: !LauncherState.instantClose && !Theme.reduceMotion
             NumberAnimation {
-                duration: win.shown ? Theme.animMed : (Theme.reduceMotion ? 0 : 150)
+                duration: win.shown ? Theme.animMed : 150
                 easing.type: win.shown ? Easing.OutCubic : Easing.InCubic
             }
         }
@@ -310,7 +321,7 @@ PanelWindow {
     ScanReveal {
         id: panel
         active: win.shown
-        reverseOnClose: true
+        reverseOnClose: !LauncherState.instantClose
         duration: Theme.reduceMotion ? 0 : 290
         closeDuration: Theme.reduceMotion ? 0 : 150
         width: 640

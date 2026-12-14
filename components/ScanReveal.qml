@@ -61,6 +61,14 @@ Item {
         closeAnim.start();
     }
 
+    function snapClosed() {
+        openAnim.stop();
+        closeAnim.stop();
+        _closing = false;
+        progress = 0;
+        root.closed();
+    }
+
     function restart() {
         progress = 0;
         if (active) openNow();
