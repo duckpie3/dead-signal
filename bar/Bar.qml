@@ -30,7 +30,7 @@ PanelWindow {
     // Only the bar itself takes pointer input; the margin around it is click-through.
     mask: Region { item: frame }
 
-    // Which popup is open: "", "telemetry", "notifs", "audio", "media", "display", "net", "bluetooth", "battery", "clock", "focus", "session"
+    // Which popup is open: "", "telemetry", "notifs", "audio", "media", "display", "net", "bluetooth", "battery", "clock", "focus", "record", "session"
     property string popup: ""
     function toggle(name) { popup = (popup === name) ? "" : name }
     function close(name) { if (popup === name) popup = "" }
@@ -149,6 +149,12 @@ PanelWindow {
                     id: notifCell
                     active: root.popup === "notifs"
                     onToggle: root.toggle("notifs")
+                }
+
+                RecordCell {
+                    id: recordCell
+                    active: root.popup === "record"
+                    onToggle: root.toggle("record")
                 }
 
                 PomodoroCell {
@@ -299,6 +305,13 @@ PanelWindow {
         anchorItem: Pomodoro.active ? focusCell : clockCell
         open: root.popup === "focus"
         onDismissed: root.close("focus")
+    }
+
+    RecordPopup {
+        bar: root
+        anchorItem: recordCell
+        open: root.popup === "record"
+        onDismissed: root.close("record")
     }
 
     SessionPopup {

@@ -44,4 +44,6 @@ Singleton {
     readonly property string plus:      "M5 12 h14 M12 5 v14"
     readonly property string palette:   "M12 2 a10 10 0 1 0 0 20 c1.1 0 2 -.9 2 -2 0 -.5 -.2 -1 -.5 -1.4 -.3 -.4 -.5 -.9 -.5 -1.4 0 -1.1 .9 -2 2 -2 H18 a4 4 0 0 0 4 -4 c0 -5 -4.5 -9.2 -10 -9.2 Z M7.5 10.5 h.01 M12 7.5 h.01 M16.5 10.5 h.01"
     readonly property string image:     "M3 4 h18 v16 H3 Z M3 16 l5 -5 4 4 3 -3 6 6 M15 9 h.01"
+    readonly property string video:     "M2 7 a2 2 0 0 1 2 -2 h10 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 H4 a2 2 0 0 1 -2 -2 Z M16 10 l6 -4 v12 l-6 -4 Z"
+    readonly property string stop:      "M6 6 h12 v12 H6 Z"
 }

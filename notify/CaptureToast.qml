@@ -69,14 +69,16 @@ Item {
             Rectangle { implicitWidth: 6; implicitHeight: 6; color: root.kind === "error" ? Theme.rust : Theme.sage }
             Lb {
                 Layout.fillWidth: true
-                text: root.kind === "color" ? "Colour picker" : root.kind === "error" ? "Capture" : "Screenshot"
+                text: root.kind === "color" ? "Colour picker"
+                    : root.kind === "video" ? "Recording"
+                    : root.kind === "error" ? "Capture" : "Screenshot"
             }
             IconButton { path: Icons.close; onClicked: Capture.closeToast() }
         }
 
-        // ── Screenshot ────────────────────────────────────
+        // ── Screenshot / Recording / Error title ──────────
         Txt {
-            visible: root.kind === "shot" || root.kind === "error"
+            visible: root.kind === "shot" || root.kind === "video" || root.kind === "error"
             Layout.fillWidth: true
             Layout.leftMargin: 14
             Layout.rightMargin: 14
@@ -133,6 +135,82 @@ Item {
             spacing: 6
             ActionButton { label: "Open"; primary: true; onClicked: { Capture.openFile(root.t.file); Capture.closeToast(); } }
             ActionButton { label: "Folder"; onClicked: { Capture.openFolder(); Capture.closeToast(); } }
+            ActionButton { label: "Delete"; onClicked: { Capture.deleteFile(root.t.file); Capture.closeToast(); } }
+        }
+
+        // ── Recording ─────────────────────────────────────
+        RowLayout {
+            visible: root.kind === "video"
+            Layout.fillWidth: true
+            Layout.leftMargin: 14
+            Layout.rightMargin: 14
+            Layout.topMargin: 8
+            spacing: 12
+
+            Item {
+                implicitWidth: 76
+                implicitHeight: 48
+                Rectangle { anchors.fill: parent; color: Theme.bg; border.width: 1; border.color: Theme.steel }
+                Image {
+                    id: vidThumb
+                    x: 1
+                    y: 1
+                    width: parent.width - 2
+                    height: parent.height - 2
+                    source: root.kind === "video" && root.t.thumb ? "file://" + root.t.thumb : ""
+                    sourceSize.width: 76
+                    sourceSize.height: 48
+                    fillMode: Image.PreserveAspectCrop
+                    smooth: false
+                    cache: false
+                }
+                Glyph {
+                    anchors.centerIn: parent
+                    visible: vidThumb.status !== Image.Ready
+                    path: Icons.video
+                    size: 18
+                    color: Theme.ash
+                }
+                Rectangle {
+                    visible: root.kind === "video" && root.t.duration !== ""
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 2
+                    width: durTag.implicitWidth + 6
+                    height: durTag.implicitHeight + 2
+                    color: Theme.dim(0.85)
+                    Mono {
+                        id: durTag
+                        anchors.centerIn: parent
+                        text: root.kind === "video" ? root.t.duration : ""
+                        font.pixelSize: 8
+                        color: Theme.ivory
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Mono { Layout.fillWidth: true; text: root.t && root.t.name ? root.t.name : ""; elide: Text.ElideMiddle }
+                Mono {
+                    text: root.kind === "video"
+                        ? [root.t.w > 0 ? root.t.w + " × " + root.t.h : "", root.t.duration, root.t.size]
+                            .filter(s => s !== "").join(" · ")
+                        : ""
+                    color: Theme.ash
+                    font.pixelSize: 10
+                }
+            }
+        }
+
+        RowLayout {
+            visible: root.kind === "video"
+            Layout.leftMargin: 14
+            Layout.topMargin: 10
+            spacing: 6
+            ActionButton { label: "Open"; primary: true; onClicked: { Capture.openFile(root.t.file); Capture.closeToast(); } }
+            ActionButton { label: "Folder"; onClicked: { Recorder.openFolder(); Capture.closeToast(); } }
             ActionButton { label: "Delete"; onClicked: { Capture.deleteFile(root.t.file); Capture.closeToast(); } }
         }
 

@@ -98,10 +98,17 @@ Singleton {
     // player's D-Bus name or identity. playerctld only mirrors the other players, so it is hidden.
     readonly property var mediaIgnore: ["playerctld"]
 
-    // ── Screenshots and colour picker ─────────────────────
+    // ── Screenshots, recordings and colour picker ─────────
     // Screenshots are saved here (created when needed) and also copied to the clipboard.
     readonly property string screenshotDir: "~/Pictures/Screenshots"
-    // Seconds the capture / colour result toast stays. Hovering it holds the countdown.
+    // Screen recordings (MP4) are saved here (created when needed).
+    readonly property string recordingDir: "~/Videos/Recordings"
+    // Target framerate and default audio source for recordings ("none" | "system" | "mic").
+    readonly property int recordFps: 60
+    readonly property string recordAudio: "system"
+    // Recorder backend: "auto" (prefers wf-recorder, then wl-screenrec), "wf-recorder", or "wl-screenrec".
+    readonly property string recordBackend: "auto"
+    // Seconds the capture / colour / recording result toast stays. Hovering it holds the countdown.
     readonly property real captureToastSeconds: 30
     // Needs grim (screen capture) and wl-clipboard. The picker is built in and reads the frozen
     // screenshot; set this to "hyprpicker" to use that tool instead (it has no loupe).
@@ -109,7 +116,8 @@ Singleton {
     // Shown on the right of the `>` actions. They are labels only: bind the keys in Hyprland
     // (see the README) and keep this list in step with them.
     readonly property var actionKeys: ({
-        region: "Print", screen: "Shift Print", window: "Alt Print", picker: "Super Shift C", wallpaper: "Super W", theme: "Super T"
+        region: "Print", screen: "Shift Print", window: "Alt Print", picker: "Super Shift C",
+        recRegion: "Super Shift R", recScreen: "Super Alt R", wallpaper: "Super W", theme: "Super T"
     })
 
     // ── Themes ────────────────────────────────────────────

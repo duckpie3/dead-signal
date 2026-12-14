@@ -143,6 +143,25 @@ PanelWindow {
         { section: "Capture", name: "Pick colour", desc: "Click a pixel · hex goes to the clipboard", icon: Icons.pipette,
           key: Config.actionKeys.picker, instant: true, words: "color colour picker eyedropper hex pipette",
           run: () => Capture.pick() },
+        { section: "Recording",
+          name: Recorder.recording ? "Stop screen recording" : "Record screen region",
+          desc: Recorder.recording
+              ? "Save MP4 · " + Recorder.fmt(Recorder.elapsed) + " · " + Recorder.audioLabel(Recorder.audioMode)
+              : "Drag an area · MP4 (" + Recorder.audioLabel(Recorder.audioMode) + ")",
+          icon: Recorder.recording ? Icons.stop : Icons.video,
+          key: Config.actionKeys.recRegion, instant: true,
+          words: "record video screen region area mp4 capture stop",
+          run: () => Recorder.recording ? Recorder.stop() : Recorder.pick("region") },
+        { section: "Recording", name: "Record full screen",
+          desc: "Record the focused monitor · MP4 (" + Recorder.audioLabel(Recorder.audioMode) + ")",
+          icon: Icons.video, key: Config.actionKeys.recScreen, instant: true,
+          words: "record video screen monitor display full mp4 capture",
+          run: () => Recorder.pick("screen") },
+        { section: "Recording", name: "Record window",
+          desc: "Click a window to frame · MP4 (" + Recorder.audioLabel(Recorder.audioMode) + ")",
+          icon: Icons.video, key: "", instant: true,
+          words: "record video window app mp4 capture",
+          run: () => Recorder.pick("window") },
         { section: "Wallpaper", name: "Wallpaper picker", desc: "Preview your wallpapers · Enter to set", icon: Icons.image,
           key: Config.actionKeys.wallpaper, words: "wallpaper background backdrop image picture change",
           run: () => Wallpapers.show() },
@@ -582,6 +601,7 @@ PanelWindow {
                             leftColor: act.modelData.action ? Theme.dust : Theme.rust
                             rightText: !act.modelData.action ? "Fallback"
                                 : act.modelData.section === "Capture" ? "Saved to " + Config.screenshotDir
+                                : act.modelData.section === "Recording" ? "Saved to " + Config.recordingDir
                                 : act.modelData.section === "Wallpaper" ? Config.wallpaperDir
                                 : ""
                         }

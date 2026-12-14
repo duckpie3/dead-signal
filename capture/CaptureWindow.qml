@@ -30,6 +30,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
     readonly property bool picking: Capture.kind === "pick"
+    readonly property bool recording: Capture.kind === "record"
     readonly property string mode: Capture.mode
     readonly property string source: "file://" + Capture.frame
     // Physical pixels per layout pixel (2 on a 200 % screen).
@@ -96,11 +97,31 @@ PanelWindow {
     function capture() {
         const s = win.sel;
         if (win.picking || !s || s.w < 2 || s.h < 2) return;
+        const label = win.mode === "region" ? "Region" : win.mode === "screen" ? "Screen" : "Window";
+        if (win.recording) {
+            const monName = Capture.monitorName;
+            let geom = "";
+            let pw = shot.sourceSize.width;
+            let ph = shot.sourceSize.height;
+            if (win.mode !== "screen") {
+                // Ensure even dimensions so yuv420p/x264 encoders never reject the crop.
+                const gw = Math.max(2, Math.floor(s.w) & ~1);
+                const gh = Math.max(2, Math.floor(s.h) & ~1);
+                const gx = Math.round((win.mon ? win.mon.x : 0) + s.x);
+                const gy = Math.round((win.mon ? win.mon.y : 0) + s.y);
+                geom = gx + "," + gy + " " + gw + "x" + gh;
+                pw = Math.round(gw * win.sc);
+                ph = Math.round(gh * win.sc);
+            }
+            Capture.cancel();
+            Recorder.start(monName, geom, pw, ph, label);
+            return;
+        }
         const k = win.sc;
         const x = Math.max(0, Math.round(s.x * k)), y = Math.max(0, Math.round(s.y * k));
         const w = Math.max(1, Math.min(shot.sourceSize.width - x, Math.round(s.w * k)));
         const h = Math.max(1, Math.min(shot.sourceSize.height - y, Math.round(s.h * k)));
-        win.job = { x: x, y: y, w: w, h: h, label: win.mode === "region" ? "Region" : win.mode === "screen" ? "Screen" : "Window" };
+        win.job = { x: x, y: y, w: w, h: h, label: label };
     }
 
     // Renders just the selected part of the frame off screen and writes it as a PNG.
@@ -240,9 +261,9 @@ PanelWindow {
             anchors.fill: parent
             color: "transparent"
             border.width: 1
-            border.color: Theme.ivory
+            border.color: win.recording ? Theme.rust : Theme.ivory
         }
-        Rectangle { x: 4; y: 4; width: 2; height: 2; color: Theme.copper }
+        Rectangle { x: 4; y: 4; width: 2; height: 2; color: win.recording ? Theme.rust : Theme.copper }
         Repeater {
             model: [[0, 0], [1, 0], [0, 1], [1, 1]]
             Rectangle {
@@ -289,12 +310,18 @@ PanelWindow {
 
         Chamfer { anchors.fill: parent; cut: 5; fillColor: Theme.steel }
         Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 4; fillColor: goMouse.containsMouse ? Theme.steel : Theme.panel }
-        Rectangle { x: 1; y: 1; width: parent.width - 2; height: 2; color: Theme.copper }
+        Rectangle { x: 1; y: 1; width: parent.width - 2; height: 2; color: win.recording ? Theme.rust : Theme.copper }
         RowLayout {
             id: goRow
             anchors.centerIn: parent
             spacing: 8
-            Lb { text: "Capture"; color: Theme.ivory }
+            Rectangle {
+                visible: win.recording
+                implicitWidth: 6
+                implicitHeight: 6
+                color: Theme.rust
+            }
+            Lb { text: win.recording ? "Record" : "Capture"; color: Theme.ivory }
             Glyph { path: Icons.enter; color: Theme.ash; size: 12 }
         }
         MouseArea {
@@ -369,6 +396,26 @@ PanelWindow {
                     onClicked: win.setMode(modelData.id)
                 }
             }
+            Rectangle {
+                visible: win.recording
+                width: 1
+                height: 16
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.steel
+            }
+            Row {
+                visible: win.recording
+                spacing: 1
+                Repeater {
+                    model: [{ id: "system", label: "Sys" }, { id: "mic", label: "Mic" }, { id: "none", label: "Mute" }]
+                    ModeTab {
+                        required property var modelData
+                        label: modelData.label
+                        active: Recorder.audioMode === modelData.id
+                        onClicked: Recorder.setAudio(modelData.id)
+                    }
+                }
+            }
         }
     }
 
@@ -386,8 +433,9 @@ PanelWindow {
             spacing: 16
             Keycap { visible: !win.picking; key: win.mode === "region" ? "Drag" : "Click"; label: "Select" }
             Keycap { visible: win.picking; key: "Click"; label: "Pick" }
-            Keycap { visible: !win.picking; key: "Enter"; label: "Capture" }
+            Keycap { visible: !win.picking; key: "Enter"; label: win.recording ? "Record" : "Capture" }
             Keycap { visible: !win.picking; key: "Tab"; label: "Mode" }
+            Keycap { visible: win.recording; key: "A"; label: "Audio (" + Recorder.audioShort(Recorder.audioMode) + ")" }
             Keycap { key: "Esc"; label: "Cancel" }
         }
     }
@@ -455,6 +503,7 @@ PanelWindow {
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) win.picking ? win.pickHere() : win.capture();
             else if (event.key === Qt.Key_Tab && !win.picking) win.cycle(1);
             else if (event.key === Qt.Key_Backtab && !win.picking) win.cycle(-1);
+            else if (event.key === Qt.Key_A && win.recording) Recorder.cycleAudio();
             else return;
             event.accepted = true;
         }

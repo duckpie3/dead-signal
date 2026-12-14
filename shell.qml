@@ -146,6 +146,20 @@ ShellRoot {
         function picker(): void { Capture.pick(); }
     }
 
+    // Screen recording:
+    //   bind = SUPER SHIFT, R, exec, qs -c dead-signal ipc call record region
+    //   bind = SUPER ALT,   R, exec, qs -c dead-signal ipc call record toggle
+    IpcHandler {
+        target: "record"
+        function toggle(): void { Recorder.toggle(); }
+        function region(): void { Recorder.pick("region"); }
+        function screen(): void { Recorder.pick("screen"); }
+        function window(): void { Recorder.pick("window"); }
+        function stop(): void { Recorder.stop(); }
+        function discard(): void { Recorder.discard(); }
+        function audio(): void { Recorder.cycleAudio(); }
+    }
+
     // Themes:
     //   bind = SUPER, T, exec, qs -c deadsignal ipc call theme next
     //   ... ipc call theme set light        (dark, light, cold, ember, or one of yours)

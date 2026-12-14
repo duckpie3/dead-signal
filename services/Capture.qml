@@ -48,6 +48,7 @@ Singleton {
     // ── Entry points ──────────────────────────────────────
     // what: "region" | "screen" | "window"
     function screenshot(what) { root.begin("shot", what) }
+    function record(what) { root.begin("record", what) }
     function pick() { root.begin("pick", "region") }
 
     function begin(kind, mode) {
@@ -162,7 +163,7 @@ Singleton {
                 root.failed("Capture failed", "grim could not capture the screen");
                 return;
             }
-            if (root.kind === "shot") {
+            if (root.kind === "shot" || root.kind === "record") {
                 lister.running = true;
             } else {
                 root.windows = [];
