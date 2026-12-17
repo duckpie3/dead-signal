@@ -30,10 +30,21 @@ PanelWindow {
     // Only the bar itself takes pointer input; the margin around it is click-through.
     mask: Region { item: frame }
 
-    // Which popup is open: "", "telemetry", "notifs", "audio", "media", "display", "net", "bluetooth", "battery", "clock", "focus", "record", "session"
+    // Which popup is open: "", "telemetry", "notifs", "audio", "media", "display", "net", "bluetooth", "battery", "clock", "focus", "record", "tray", "session"
     property string popup: ""
+    property var trayMenuItem: null
+    property Item trayMenuAnchor: null
     function toggle(name) { popup = (popup === name) ? "" : name }
     function close(name) { if (popup === name) popup = "" }
+    function toggleTrayMenu(item, anchorItem) {
+        if (popup === "tray" && trayMenuItem === item) {
+            popup = "";
+            return;
+        }
+        trayMenuItem = item;
+        trayMenuAnchor = anchorItem;
+        popup = "tray";
+    }
 
     Item {
         id: frame
@@ -143,7 +154,12 @@ PanelWindow {
 
                 KeyboardCell {}
 
-                TrayCell { bar: root }
+                TrayCell {
+                    id: trayCell
+                    bar: root
+                    activeItem: root.popup === "tray" ? root.trayMenuItem : null
+                    onMenuRequested: (item, anchorItem) => root.toggleTrayMenu(item, anchorItem)
+                }
 
                 NotifCell {
                     id: notifCell
@@ -312,6 +328,14 @@ PanelWindow {
         anchorItem: recordCell
         open: root.popup === "record"
         onDismissed: root.close("record")
+    }
+
+    TrayMenuPopup {
+        bar: root
+        anchorItem: root.trayMenuAnchor || trayCell
+        trayItem: root.trayMenuItem
+        open: root.popup === "tray" && root.trayMenuItem !== null
+        onDismissed: root.close("tray")
     }
 
     SessionPopup {

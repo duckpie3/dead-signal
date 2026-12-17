@@ -76,6 +76,8 @@ Singleton {
     // Tray items whose id or title contains one of these (lowercase) are hidden, because the bar
     // already has a cell for them (Bluetooth and network have their own popups).
     readonly property var trayHidden: ["blueman", "bluetooth", "nm-applet", "networkmanager"]
+    // Tray items that open their menu on left click (e.g. Steam ignores D-Bus Activate on Linux).
+    readonly property var trayMenuOnClick: ["steam"]
 
     // ── Wallpapers ────────────────────────────────────────
     // Folder scanned for images (jpg, png, webp, bmp, gif, avif, jxl; one level of sub-folders).
