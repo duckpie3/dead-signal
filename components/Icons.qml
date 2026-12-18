@@ -46,4 +46,6 @@ Singleton {
     readonly property string image:     "M3 4 h18 v16 H3 Z M3 16 l5 -5 4 4 3 -3 6 6 M15 9 h.01"
     readonly property string video:     "M2 7 a2 2 0 0 1 2 -2 h10 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 H4 a2 2 0 0 1 -2 -2 Z M16 10 l6 -4 v12 l-6 -4 Z"
     readonly property string stop:      "M6 6 h12 v12 H6 Z"
+    readonly property string clock:     "M2 12 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 M12 6 v6 l4 2"
+    readonly property string sunset:    "M12 10 V2 M4.93 10.93 l1.41 1.41 M2 18 h2 M20 18 h2 M19.07 10.93 l-1.41 1.41 M22 22 H2 M16 6 l-4 4 -4 -4 M16 18 a4 4 0 0 0 -8 0"
 }

@@ -14,6 +14,7 @@ PopupWindow {
     required property Item anchorItem      // the cell this popup hangs from
     property bool open: false
     property int panelWidth: 280
+    property int extraHeight: 0
 
     default property alias content: body.data
 
@@ -29,7 +30,8 @@ PopupWindow {
     visible: open || reveal.closing
     color: "transparent"
     implicitWidth: panelWidth
-    implicitHeight: Math.max(1, body.implicitHeight + 2)
+    implicitHeight: Math.max(1, body.implicitHeight + 2 + extraHeight)
+    mask: Region { item: reveal }
 
     HyprlandFocusGrab {
         windows: [root, root.bar]
@@ -39,7 +41,10 @@ PopupWindow {
 
     ScanReveal {
         id: reveal
-        anchors.fill: parent
+        x: 0
+        y: Config.barAtBottom ? Math.max(0, root.height - height) : 0
+        width: root.width
+        height: Math.max(1, body.implicitHeight + 2)
         active: root.open
         reverseOnClose: true
         fromBottom: Config.barAtBottom
