@@ -4,12 +4,13 @@ import qs.config
 import qs.components
 import "Fuzzy.js" as Fuzzy
 
-// One 40 px result. `item` = { name, desc, cat, tile, idx, rel, run }.
+// One 40 px result. `item` = { name, desc, cat, tile, icon, idx, rel, run }.
 Item {
     id: root
 
     required property var item
     property bool selected: false
+    property bool compact: false           // hides category & meter when paired with FlightInspector
     readonly property var catColors: ({
         "NET": Theme.teal, "DEV": Theme.brass, "MEDIA": Theme.sage,
         "SYS": Theme.ash, "WIN": Theme.dust, "CMD": Theme.dust, "CALC": Theme.brass
@@ -27,38 +28,41 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.animMs } }
     }
 
+    // Crisp left copper rail in compact/Flight mode.
+    Rectangle {
+        visible: root.compact
+        x: 0
+        y: 6
+        width: 2
+        height: root.selected ? parent.height - 12 : 0
+        color: Theme.copper
+        Behavior on height { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
+    }
+
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 16
+        anchors.leftMargin: root.compact ? 12 : 10
+        anchors.rightMargin: 14
         spacing: 12
 
-        // Selection marker.
+        // Selection marker (classic mode).
         Rectangle {
+            visible: !root.compact
             implicitWidth: 4
             implicitHeight: 4
             color: root.selected ? Theme.copper : "transparent"
         }
 
-        // Letter tile standing in for the app icon.
-        Item {
-            implicitWidth: 28
-            implicitHeight: 28
-
-            Chamfer {
-                anchors.fill: parent
-                cut: 4
-                fillColor: Theme.bg
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text: root.item.tile
-                color: Theme.ash
-                font.family: Theme.mono
-                font.pixelSize: 12
-                font.weight: Font.Medium
-            }
+        // Chamfered app icon or letter tile.
+        AppTile {
+            size: 28
+            cut: 4
+            iconName: root.item.icon || ""
+            letter: root.item.tile || ""
+            tileBg: Theme.bg
+            frameColor: root.selected ? Theme.ash : Theme.steel
+            framed: Config.launcherIcons && (root.item.icon || "") !== ""
+            letterColor: root.selected ? Theme.ivory : Theme.ash
         }
 
         ColumnLayout {
@@ -86,8 +90,17 @@ Item {
             }
         }
 
-        // Category: square + label.
+        // Compact category pip in Flight mode.
+        Rectangle {
+            visible: root.compact
+            implicitWidth: 5
+            implicitHeight: 5
+            color: root.catColors[root.item.cat] || Theme.ash
+        }
+
+        // Category: square + label (classic mode).
         RowLayout {
+            visible: !root.compact
             Layout.preferredWidth: 54
             spacing: 6
 
@@ -100,8 +113,9 @@ Item {
             Lb { text: root.item.cat }
         }
 
-        // Relevance / usage, 0-5 segments.
+        // Relevance / usage, 0-5 segments (classic mode).
         SegMeter {
+            visible: !root.compact
             count: 5
             filled: root.item.rel
             segW: 3

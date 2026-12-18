@@ -13,13 +13,14 @@ ColumnLayout {
     property int sel: 0
     property string cat: "smileys"
     property string query: ""
+    property int cols: 12
+    property int rows: 4
+    property bool showDetail: true
 
     signal hovered(int i)
     signal activated(int i)
     signal catPicked(string id)
 
-    readonly property int cols: 12
-    readonly property int rows: 4
     readonly property int count: items.length
     readonly property int sIdx: Math.min(sel, Math.max(0, count - 1))
     readonly property int totalRows: Math.max(1, Math.ceil(count / cols))
@@ -75,7 +76,7 @@ ColumnLayout {
         Layout.leftMargin: 14
         Layout.rightMargin: 14
         Layout.bottomMargin: 8
-        implicitHeight: 4 * 44 + 3 * 2
+        implicitHeight: root.rows * 44 + (root.rows - 1) * 2
 
         Grid {
             id: grid
@@ -133,10 +134,11 @@ ColumnLayout {
                 model: 12
                 Rectangle {
                     required property int index
+                    readonly property int trackH: root.rows * 44 + (root.rows - 1) * 2 - 4
                     readonly property int lit: root.totalRows <= root.rows ? 12 : Math.max(2, Math.round(12 * root.rows / root.totalRows))
                     readonly property int from: root.totalRows <= root.rows ? 0 : Math.round((12 - lit) * root.rowOff / (root.totalRows - root.rows))
                     width: 3
-                    height: 11
+                    height: Math.max(8, Math.floor((trackH - 22) / 12))
                     color: index >= from && index < from + lit ? Theme.ash : Theme.steel
                 }
             }
@@ -157,6 +159,7 @@ ColumnLayout {
 
     // ── Selected ──────────────────────────────────────────
     Item {
+        visible: root.showDetail
         Layout.fillWidth: true
         Layout.leftMargin: 14
         Layout.rightMargin: 14

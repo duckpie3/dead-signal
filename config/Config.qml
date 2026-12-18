@@ -33,7 +33,10 @@ Singleton {
     readonly property var rebootCommand:   ["systemctl", "reboot"]
     readonly property var shutdownCommand: ["systemctl", "poweroff"]
 
-    // Launcher: apps pinned in the empty state (desktop-entry names, case-insensitive).
+    // Launcher: style ("flight" | "classic") and real desktop icons framed in chamfered tiles.
+    readonly property string launcherStyle: "flight"
+    readonly property bool launcherIcons: true
+    // Apps pinned in the empty state (desktop-entry names, case-insensitive).
     // Leave empty to pin your eight most used apps instead.
     readonly property var pinned: []
     readonly property var copyCommand: ["wl-copy"]     // wl-clipboard

@@ -2,6 +2,7 @@ pragma Singleton
 
 import Quickshell
 import QtQuick
+import qs.config
 
 // Open / closed state of the launcher, shared by the bar and the IPC handler.
 Singleton {
@@ -10,6 +11,12 @@ Singleton {
     property bool open: false
     property bool instantClose: false
     property string initialQuery: ""       // prefix to start with: "", "> ", "= ", "@ ", "# ", ": "
+    property string style: Config.launcherStyle  // "flight" | "classic"
+
+    function setStyle(s) {
+        if (s === "flight" || s === "classic") root.style = s;
+        else if (s === "toggle") root.style = (root.style === "flight" ? "classic" : "flight");
+    }
 
     function toggle() { open ? hide() : show(""); }
 

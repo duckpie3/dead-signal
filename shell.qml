@@ -82,6 +82,8 @@ ShellRoot {
         function close(): void { LauncherState.hide(); }
         // e.g.  ... ipc call launcher mode calc
         function mode(name: string): void { LauncherState.show(name); }
+        // e.g.  ... ipc call launcher style flight | classic | toggle
+        function style(name: string): void { LauncherState.setStyle(name); }
     }
 
     // Hardware keys. These change the value and show the OSD straight away:

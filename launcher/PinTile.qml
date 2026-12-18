@@ -9,6 +9,7 @@ Item {
 
     property int number: 1
     property string name: ""
+    property string icon: ""
     property string cat: "SYS"
     readonly property var catColors: ({ "NET": Theme.teal, "DEV": Theme.brass, "MEDIA": Theme.sage, "SYS": Theme.ash })
 
@@ -24,9 +25,22 @@ Item {
         Behavior on fillColor { ColorAnimation { duration: Theme.animMs } }
     }
 
-    Mono {
-        x: 10
+    AppTile {
+        visible: Config.launcherIcons && root.icon !== ""
+        x: 9
         y: 8
+        size: 24
+        cut: 4
+        iconName: root.icon
+        letter: root.name.charAt(0).toUpperCase()
+        tileBg: Theme.panel
+        frameColor: mouse.containsMouse ? Theme.ash : Theme.steel
+        framed: true
+    }
+
+    Mono {
+        x: Config.launcherIcons && root.icon !== "" ? 38 : 10
+        y: Config.launcherIcons && root.icon !== "" ? 14 : 8
         text: String(root.number).padStart(2, "0")
         color: Theme.dust
         font.pixelSize: 9
