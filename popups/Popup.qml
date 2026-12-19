@@ -15,6 +15,8 @@ PopupWindow {
     property bool open: false
     property int panelWidth: 280
     property int extraHeight: 0
+    // Optional constant Wayland surface height (avoids layout-polish race glitches during drawer animations).
+    property real surfaceHeight: 0
 
     default property alias content: body.data
 
@@ -30,7 +32,7 @@ PopupWindow {
     visible: open || reveal.closing
     color: "transparent"
     implicitWidth: panelWidth
-    implicitHeight: Math.max(1, body.implicitHeight + 2 + extraHeight)
+    implicitHeight: surfaceHeight > 0 ? Math.ceil(surfaceHeight) : Math.max(1, body.implicitHeight + 2 + extraHeight)
     mask: Region { item: reveal }
 
     HyprlandFocusGrab {

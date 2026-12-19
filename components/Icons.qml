@@ -48,4 +48,5 @@ Singleton {
     readonly property string stop:      "M6 6 h12 v12 H6 Z"
     readonly property string clock:     "M2 12 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 M12 6 v6 l4 2"
     readonly property string sunset:    "M12 10 V2 M4.93 10.93 l1.41 1.41 M2 18 h2 M20 18 h2 M19.07 10.93 l-1.41 1.41 M22 22 H2 M16 6 l-4 4 -4 -4 M16 18 a4 4 0 0 0 -8 0"
+    readonly property string sliders:   "M4 6 h10 M18 6 h2 M14 4 v4 M4 12 h4 M12 12 h8 M8 10 v4 M4 18 h10 M18 18 h2 M14 16 v4"
 }

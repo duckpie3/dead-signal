@@ -349,10 +349,9 @@ Popup {
         Layout.bottomMargin: 12
         spacing: 10
 
-        Glyph { path: Icons.tomato; size: 16; color: Pomodoro.active ? Pomodoro.ink : Theme.ash }
+        Glyph { path: Icons.tomato; size: 16; color: Theme.rust }
 
         ColumnLayout {
-            Layout.fillWidth: true
             spacing: 2
             Txt { text: "Focus timer"; font.pixelSize: 13 }
             Lb {
@@ -361,6 +360,8 @@ Popup {
                     : Pomodoro.cfg.focus + " min · round " + Pomodoro.round + " of " + Pomodoro.rounds
             }
         }
+
+        Item { Layout.fillWidth: true }
 
         ActionButton {
             label: Pomodoro.active ? "Open" : "Start"

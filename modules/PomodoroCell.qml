@@ -23,7 +23,7 @@ Item {
         spacing: 8
         onClicked: m => root.toggle()
 
-        Glyph { path: Icons.tomato; size: 14; color: Pomodoro.ink }
+        Glyph { path: Icons.tomato; size: 14; color: Theme.rust }
         Lb { text: Pomodoro.shortLabel }
         Mono {
             text: Pomodoro.ended ? "DONE" : Pomodoro.fmt(Pomodoro.secsLeft)
@@ -37,7 +37,7 @@ Item {
         y: parent.height - 2
         width: parent.width - 4
         height: 2
-        color: Theme.steel
+        color: Theme.sage
 
         Rectangle {
             width: parent.width * Pomodoro.progress
