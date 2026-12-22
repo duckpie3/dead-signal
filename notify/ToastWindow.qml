@@ -18,22 +18,28 @@ PanelWindow {
 
     anchors {
         top: true
+        bottom: true
         right: true
     }
     margins {
         top: Config.barAtBottom ? Theme.margin : Theme.barHeight + Theme.margin * 2 + 8
+        bottom: Config.barAtBottom ? Theme.barHeight + Theme.margin * 2 + 8 : Theme.margin
         right: Theme.margin
     }
 
     implicitWidth: 360
-    implicitHeight: Math.max(1, stack.implicitHeight)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "deadsignal-toasts"
     WlrLayershell.layer: WlrLayer.Overlay
+    // Keep the Wayland layer surface at a constant full height so closing a toast never
+    // triggers Hyprland buffer-resize squishing; only the visible toast stack takes input.
+    mask: Region { item: stack }
 
     ColumnLayout {
         id: stack
+        x: 0
+        y: 0
         width: parent.width
         spacing: 8
 
@@ -41,7 +47,9 @@ PanelWindow {
         CaptureToast {}
 
         Repeater {
-            model: Notifs.toasts
+            model: ScriptModel {
+                values: Notifs.toasts
+            }
 
             ToastCard {
                 required property var modelData

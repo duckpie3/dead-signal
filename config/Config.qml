@@ -57,6 +57,18 @@ Singleton {
     // An app whose name contains one of these counts as a message (MSG filter); the rest is SYS.
     readonly property var messageApps: ["signal", "telegram", "discord", "element", "matrix", "slack",
                                         "whatsapp", "mail", "thunderbird", "geary", "evolution", "fractal", "dino"]
+    // Notification chimes (relative to the shell folder, or an absolute path). Played with pw-play.
+    readonly property bool notifSoundEnabled: true
+    readonly property real notifSoundVolume: 0.65
+    readonly property string notifSoundNormal:   "sounds/notify.wav"
+    readonly property string notifSoundMessage:  "sounds/message.wav"
+    readonly property string notifSoundCritical: "sounds/critical.wav"
+
+    // ── Battery alerts ────────────────────────────────────
+    // Sends desktop notifications when discharging past these thresholds (critical stays pinned).
+    readonly property bool batteryAlertEnabled: true
+    readonly property int batteryLowPercent: 20
+    readonly property int batteryCriticalPercent: 10
 
     // ── On-screen display ─────────────────────────────────
     readonly property int osdMs: 1600                  // how long it stays

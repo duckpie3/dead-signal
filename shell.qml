@@ -4,6 +4,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import QtQuick
 import qs.bar
 import qs.capture
 import qs.launcher
@@ -15,6 +16,9 @@ import qs.config
 import qs.wallpaper
 
 ShellRoot {
+    // Ensure the lazy BatteryAlert singleton starts monitoring immediately.
+    Component.onCompleted: BatteryAlert.check()
+
     // One bar per screen.
     Variants {
         model: Quickshell.screens

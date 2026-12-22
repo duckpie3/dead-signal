@@ -11,6 +11,20 @@ Item {
     required property var rec
     readonly property var n: rec.n
     readonly property string category: Notifs.categoryOf(rec)
+    readonly property string appIcon: {
+        const h = n.hints || ({});
+        return n.appIcon || h["image-path"] || h["image_path"] || n.image || "";
+    }
+    readonly property bool isBatteryCrit: appIcon.indexOf("battery-caution-symbolic") >= 0
+        || appIcon.indexOf("battery-empty-symbolic") >= 0
+    readonly property bool isBatteryLow: !isBatteryCrit && appIcon.indexOf("battery-low-symbolic") >= 0
+    readonly property bool isBattery: isBatteryCrit || isBatteryLow
+    readonly property int batterySegs: {
+        const m = (root.n.summary || "").match(/(\d+)\s*%/);
+        if (m) return Math.max(1, Math.min(5, Math.ceil(parseInt(m[1], 10) / 20)));
+        return 1;
+    }
+    readonly property color batteryColor: isBatteryCrit ? Theme.rust : Theme.copper
     readonly property color tint: rec.critical ? Theme.copper : (category === "MSG" ? Theme.teal : Theme.ash)
     readonly property var actions: Array.prototype.filter.call(n.actions || [], a => a.text !== "").slice(0, 3)
 
@@ -19,10 +33,15 @@ Item {
     implicitHeight: body.implicitHeight + 2
     clip: true
 
-    property real showP: Theme.reduceMotion ? 1 : 0
+    property real showP: (Theme.reduceMotion || rec.entered) ? 1 : 0
     property bool dismissing: false
 
-    Component.onCompleted: if (!Theme.reduceMotion) enterAnim.start()
+    Component.onCompleted: {
+        if (!root.rec.entered) {
+            root.rec.entered = true;
+            if (!Theme.reduceMotion) enterAnim.start();
+        }
+    }
 
     NumberAnimation {
         id: enterAnim
@@ -123,29 +142,78 @@ Item {
             }
         }
 
-        Txt {
+        RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 14
             Layout.rightMargin: 14
             Layout.topMargin: 2
-            text: root.n.summary
-            font.pixelSize: 13
-            font.weight: Font.Medium
-            elide: Text.ElideRight
-        }
+            spacing: 12
 
-        Txt {
-            Layout.fillWidth: true
-            Layout.leftMargin: 14
-            Layout.rightMargin: 14
-            Layout.topMargin: 3
-            visible: text !== ""
-            text: Notifs.plain(root.n.body)
-            color: Theme.ash
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-            lineHeight: 1.15
+            // Chamfered Dead Signal bar-style segmented battery badge.
+            Item {
+                visible: root.isBattery
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: 42
+                implicitHeight: 34
+
+                Chamfer { anchors.fill: parent; cut: 4; fillColor: Theme.bg }
+
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: 2
+
+                    Row {
+                        spacing: 2
+                        Repeater {
+                            model: 5
+                            Rectangle {
+                                id: seg
+                                required property int index
+                                readonly property bool lit: index < root.batterySegs
+                                width: 4
+                                height: 12
+                                color: seg.lit ? root.batteryColor : Theme.steel
+
+                                SequentialAnimation on opacity {
+                                    running: seg.lit && root.isBatteryCrit && root.visible && !Theme.reduceMotion
+                                    loops: Animation.Infinite
+                                    NumberAnimation { from: 1.0; to: 0.3; duration: 650; easing.type: Easing.InOutSine }
+                                    NumberAnimation { from: 0.3; to: 1.0; duration: 650; easing.type: Easing.InOutSine }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {                      // terminal nub
+                        implicitWidth: 2
+                        implicitHeight: 5
+                        color: Theme.steel
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 3
+
+                Txt {
+                    Layout.fillWidth: true
+                    text: root.n.summary
+                    font.pixelSize: 13
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                }
+
+                Txt {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: Notifs.plain(root.n.body)
+                    color: Theme.ash
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    lineHeight: 1.15
+                }
+            }
         }
 
         RowLayout {

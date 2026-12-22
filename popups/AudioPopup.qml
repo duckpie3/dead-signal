@@ -174,4 +174,106 @@ Popup {
             }
         }
     }
+
+    Divider {}
+
+    // ── Notifications ──────────────────────────────────────
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.leftMargin: 16
+        Layout.rightMargin: 16
+        Layout.topMargin: 10
+        Layout.bottomMargin: 12
+        spacing: 6
+
+        RowLayout {
+            Layout.fillWidth: true
+            Lb { text: "Notifications"; Layout.fillWidth: true }
+            Mono {
+                text: Notifs.soundMuted ? "MUTE" : Math.round(Notifs.soundVolume * 100) + "%"
+                color: Notifs.soundMuted ? Theme.dust : Theme.ivory
+            }
+        }
+
+        SegSlider {
+            Layout.fillWidth: true
+            from: 0
+            to: 1
+            step: 0.05
+            value: Notifs.soundVolume
+            color: Notifs.soundMuted ? Theme.dust : Theme.teal
+            onMoved: v => Notifs.setSoundVolume(v)
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Txt {
+                Layout.fillWidth: true
+                text: "Chimes"
+                color: Theme.dust
+                font.pixelSize: 11
+                elide: Text.ElideRight
+            }
+
+            // Preview chime button
+            Rectangle {
+                id: testTag
+                implicitWidth: testLabel.implicitWidth + 12
+                implicitHeight: 18
+                color: testMouse.containsMouse ? Theme.steel : "transparent"
+                border.width: 1
+                border.color: testTag.activeFocus ? Theme.ivory : Theme.steel
+                opacity: Notifs.soundMuted || Notifs.soundVolume <= 0.005 ? 0.45 : 1
+                activeFocusOnTab: true
+                Keys.onReturnPressed: Notifs.previewSound()
+                Keys.onSpacePressed: Notifs.previewSound()
+
+                Lb {
+                    id: testLabel
+                    anchors.centerIn: parent
+                    text: "Test"
+                    color: testMouse.containsMouse ? Theme.ivory : Theme.ash
+                }
+
+                MouseArea {
+                    id: testMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: !Notifs.soundMuted && Notifs.soundVolume > 0.005
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Notifs.previewSound()
+                }
+            }
+
+            // ON / MUTED toggle
+            Rectangle {
+                id: notifTag
+                implicitWidth: notifLabel.implicitWidth + 12
+                implicitHeight: 18
+                color: notifMouse.containsMouse ? Theme.steel : "transparent"
+                border.width: 1
+                border.color: notifTag.activeFocus ? Theme.ivory : Theme.steel
+                activeFocusOnTab: true
+                Keys.onReturnPressed: Notifs.toggleSoundMute()
+                Keys.onSpacePressed: Notifs.toggleSoundMute()
+
+                Lb {
+                    id: notifLabel
+                    anchors.centerIn: parent
+                    text: Notifs.soundMuted ? "Muted" : "On"
+                    color: Notifs.soundMuted ? Theme.dust : Theme.sage
+                }
+
+                MouseArea {
+                    id: notifMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Notifs.toggleSoundMute()
+                }
+            }
+        }
+    }
 }
