@@ -4,13 +4,14 @@ import qs.config
 import qs.components
 import qs.services
 
-// Notification center: filter, do-not-disturb, grouped history.
+// Notification center: filter, do-not-disturb, scheduled digest batching, grouped history, and inline reply.
 Popup {
     id: root
 
-    panelWidth: 400
+    panelWidth: 408
 
     property string filter: "ALL"
+    property var replyTarget: null
 
     readonly property var shown: Notifs.records.filter(r => root.filter === "ALL" || Notifs.categoryOf(r) === root.filter)
 
@@ -39,7 +40,7 @@ Popup {
         return Notifs.categoryOf(g.items[0]) === "MSG" ? Theme.teal : Theme.ash;
     }
 
-    onOpenChanged: if (!open) filter = "ALL"
+    onOpenChanged: if (!open) { filter = "ALL"; replyTarget = null; }
 
     // ── Header ────────────────────────────────────────────
     PopupHeader {
@@ -60,7 +61,7 @@ Popup {
         Layout.fillWidth: true
         Layout.leftMargin: 14
         Layout.rightMargin: 12
-        Layout.bottomMargin: 10
+        Layout.bottomMargin: 8
         spacing: 8
 
         Row {
@@ -78,7 +79,7 @@ Popup {
 
         Item { Layout.fillWidth: true }
 
-        Lb { text: "Do not disturb" }
+        Lb { text: "DND" }
 
         Row {
             spacing: 1
@@ -87,12 +88,62 @@ Popup {
         }
     }
 
+    // ── Digest batching strip ─────────────────────────────
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.leftMargin: 14
+        Layout.rightMargin: 12
+        Layout.bottomMargin: 10
+        spacing: 8
+
+        Rectangle {
+            implicitWidth: 6
+            implicitHeight: 6
+            color: Notifs.focusBatching ? Theme.teal
+                 : Notifs.digestEnabled ? Theme.brass
+                 : Theme.steel
+        }
+        Lb {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            color: Notifs.focusBatching ? Theme.teal
+                 : Notifs.digestEnabled ? Theme.ash
+                 : Theme.dust
+            text: Notifs.focusBatching
+                ? ("FOCUS HOLD · RELEASES ON BREAK")
+                : Notifs.digestEnabled
+                    ? ("DIGEST · NEXT " + Notifs.nextDigestLabel)
+                    : "DIGEST OFF · LIVE ALERTS"
+        }
+
+        ActionButton {
+            visible: Notifs.heldForDigest > 0
+            label: "Flush " + Notifs.heldForDigest
+            accent: Theme.brass
+            onClicked: Notifs.flushDigest("manual")
+        }
+
+        Row {
+            spacing: 1
+            ModeTab {
+                label: "Off"
+                active: !Notifs.digestEnabled
+                onClicked: Pomodoro.requestGuardSetting("digestEnabled", false, "Disable scheduled digests")
+            }
+            ModeTab {
+                label: "On"
+                active: Notifs.digestEnabled
+                onClicked: Pomodoro.requestGuardSetting("digestEnabled", true, "Enable scheduled digests")
+            }
+        }
+    }
+
     Divider {}
 
     // ── List ──────────────────────────────────────────────
     Flickable {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(list.implicitHeight + 6, 470)
+        Layout.preferredHeight: Math.min(list.implicitHeight + 6, 450)
         contentWidth: width
         contentHeight: list.implicitHeight + 6
         clip: true
@@ -155,22 +206,27 @@ Popup {
                         Item {
                             id: row
                             required property var modelData
+                            readonly property bool canReply: !!modelData.n.hasInlineReply
+                            readonly property bool replying: root.replyTarget === modelData
 
                             Layout.fillWidth: true
-                            implicitHeight: 50
+                            implicitHeight: replying ? 88 : 50
 
                             Rectangle {
                                 anchors.fill: parent
-                                color: hover.hovered ? Theme.steel : "transparent"
+                                color: (hover.hovered || row.replying) ? Theme.steel : "transparent"
+                                opacity: row.replying ? 0.55 : 1.0
                             }
 
-                            // HoverHandler does not compete with the dismiss button for hover.
                             HoverHandler { id: hover }
 
                             // Click toggles read / unread.
                             MouseArea {
                                 id: rowMouse
-                                anchors.fill: parent
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                height: 50
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: row.modelData.read = !row.modelData.read
                             }
@@ -186,14 +242,15 @@ Popup {
                             ColumnLayout {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
+                                anchors.top: parent.top
                                 anchors.leftMargin: 30
-                                anchors.rightMargin: 40
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.rightMargin: row.canReply ? 66 : 40
+                                anchors.topMargin: 8
                                 spacing: 1
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
 
                                     Txt {
                                         Layout.fillWidth: true
@@ -202,6 +259,11 @@ Popup {
                                         font.pixelSize: 13
                                         font.weight: row.modelData.read ? Font.Normal : Font.Medium
                                         elide: Text.ElideRight
+                                    }
+                                    Lb {
+                                        visible: row.modelData.batched
+                                        text: "HELD"
+                                        color: Theme.brass
                                     }
                                     Mono {
                                         text: Notifs.ago(row.modelData.time)
@@ -220,6 +282,26 @@ Popup {
                                 }
                             }
 
+                            // Inline reply toggle button (for chat apps supporting inline-reply).
+                            IconButton {
+                                visible: row.canReply
+                                anchors.right: closeButton.left
+                                anchors.rightMargin: 4
+                                anchors.top: parent.top
+                                anchors.topMargin: 8
+                                opacity: hover.hovered || row.replying || activeFocus ? 1 : 0
+                                path: Icons.reply
+                                onClicked: {
+                                    if (row.replying) {
+                                        root.replyTarget = null;
+                                    } else {
+                                        root.replyTarget = row.modelData;
+                                        replyInput.text = "";
+                                        replyInput.forceActiveFocus();
+                                    }
+                                }
+                            }
+
                             // Dismiss, visible while the row is hovered.
                             IconButton {
                                 id: closeButton
@@ -229,7 +311,83 @@ Popup {
                                 anchors.topMargin: 8
                                 opacity: hover.hovered || activeFocus ? 1 : 0
                                 path: Icons.close
-                                onClicked: Notifs.dismiss(row.modelData)
+                                onClicked: {
+                                    if (row.replying) root.replyTarget = null;
+                                    Notifs.dismiss(row.modelData);
+                                }
+                            }
+
+                            // Inline reply input bar (answer messages without opening chat apps).
+                            RowLayout {
+                                visible: row.replying
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: 30
+                                anchors.rightMargin: 12
+                                anchors.bottomMargin: 8
+                                spacing: 6
+
+                                Item {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 26
+
+                                    Chamfer { anchors.fill: parent; cut: 3; fillColor: replyInput.activeFocus ? Theme.teal : Theme.steel }
+                                    Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 2; fillColor: Theme.bg }
+
+                                    TextInput {
+                                        id: replyInput
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        color: Theme.ivory
+                                        selectionColor: Theme.steel
+                                        selectedTextColor: Theme.ivory
+                                        font.family: Theme.mono
+                                        font.pixelSize: 11
+                                        clip: true
+
+                                        Text {
+                                            visible: replyInput.text === ""
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: row.modelData.n.inlineReplyPlaceholder || "Reply inline…"
+                                            color: Theme.dust
+                                            font: replyInput.font
+                                        }
+
+                                        Keys.onEscapePressed: event => {
+                                            root.replyTarget = null;
+                                            event.accepted = true;
+                                        }
+                                        Keys.onReturnPressed: event => {
+                                            if (Notifs.sendReply(row.modelData, replyInput.text)) {
+                                                replyInput.text = "";
+                                                root.replyTarget = null;
+                                            }
+                                            event.accepted = true;
+                                        }
+                                        Keys.onEnterPressed: event => {
+                                            if (Notifs.sendReply(row.modelData, replyInput.text)) {
+                                                replyInput.text = "";
+                                                root.replyTarget = null;
+                                            }
+                                            event.accepted = true;
+                                        }
+                                    }
+                                }
+
+                                ActionButton {
+                                    label: "Send"
+                                    primary: true
+                                    accent: Theme.teal
+                                    onClicked: {
+                                        if (Notifs.sendReply(row.modelData, replyInput.text)) {
+                                            replyInput.text = "";
+                                            root.replyTarget = null;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -243,7 +401,6 @@ Popup {
                 Layout.bottomMargin: 30
                 spacing: 8
 
-                // fillWidth on the text itself: a nested layout only stretches if a child does.
                 Lb {
                     text: "Clear"
                     Layout.fillWidth: true
@@ -304,8 +461,14 @@ Popup {
 
             Mono {
                 font.pixelSize: 10
-                color: Notifs.dnd ? Theme.copper : Theme.dust
-                text: Notifs.dnd ? "DND ON · " + Notifs.held + " HELD" : Notifs.unread + " UNREAD"
+                color: Notifs.dnd ? Theme.copper
+                     : Notifs.focusBatching ? Theme.teal
+                     : Notifs.heldForDigest > 0 ? Theme.brass
+                     : Theme.dust
+                text: Notifs.dnd ? "DND ON · " + Notifs.held + " HELD"
+                    : Notifs.focusBatching ? "FOCUS HOLD · " + Notifs.heldForDigest + " HELD"
+                    : Notifs.heldForDigest > 0 ? "DIGEST · " + Notifs.heldForDigest + " HELD"
+                    : Notifs.unread + " UNREAD"
             }
         }
     }

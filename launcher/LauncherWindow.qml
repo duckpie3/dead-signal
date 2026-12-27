@@ -193,11 +193,35 @@ PanelWindow {
           key: Config.actionKeys.wallpaper, words: "wallpaper background backdrop image picture change",
           run: () => Wallpapers.show() },
         { section: "Focus",
-          name: Pomodoro.active ? (Pomodoro.running ? "Pause focus timer" : "Resume focus timer") : "Start focus session",
-          desc: Pomodoro.active ? Pomodoro.phaseName(Pomodoro.phase) + " · " + Pomodoro.fmt(Pomodoro.secsLeft)
-              : Pomodoro.cfg.focus + " min · round " + Pomodoro.round + " of " + Pomodoro.rounds,
-          icon: Icons.tomato, key: "", words: "pomodoro timer focus work break start pause",
-          run: () => Pomodoro.active ? Pomodoro.toggle() : Pomodoro.start() },
+          name: Pomodoro.active ? (Pomodoro.running ? "Pause focus session" : "Resume focus session") : "Start focus session",
+          desc: Pomodoro.active
+              ? Pomodoro.modeLabel(Pomodoro.mode) + " · " + Pomodoro.fmt(Pomodoro.secsLeft) + (Pomodoro.currentGoal !== "" ? " · " + Pomodoro.currentGoal : "")
+              : (Pomodoro.resumeNote !== "" ? "Resume: " + Pomodoro.resumeNote : "Ignition, Pomodoro, or Flowtime"),
+          icon: Pomodoro.isIgnition ? Icons.zap : Icons.tomato, key: Config.actionKeys.focus || "",
+          words: "pomodoro timer focus ignition flowtime work break start pause",
+          run: () => Pomodoro.toggleOrPrompt() },
+        { section: "Focus",
+          name: "Thought offload (quick capture)",
+          desc: Pomodoro.openOffloadCount > 0 ? Pomodoro.openOffloadCount + " open thoughts · dump and return immediately" : "Dump an intrusive thought without switching workspaces",
+          icon: Icons.note, key: Config.actionKeys.offload || "",
+          words: "thought offload scratchpad capture note focus brain dump",
+          run: () => Pomodoro.openOffload() },
+        { section: "Focus",
+          name: "End block & log next step",
+          desc: Pomodoro.active && Pomodoro.phase === "focus"
+              ? "Save Ready-to-Resume note and enter break"
+              : "Start a focus session first",
+          icon: Icons.check, key: "",
+          words: "close end focus block ready to resume closure break",
+          run: () => Pomodoro.active ? Pomodoro.requestClosure("break") : Pomodoro.openStartPrompt("") },
+        { section: "Focus",
+          name: "Flush notification digest",
+          desc: Notifs.heldForDigest > 0
+              ? "Release " + Notifs.heldForDigest + " held notifications now"
+              : "Next scheduled digest: " + Notifs.nextDigestLabel,
+          icon: Icons.inbox, key: "",
+          words: "digest notification batch flush release messages",
+          run: () => { if (Notifs.flushDigest("manual") === 0) Notifs.openCenter(); } },
         { section: "Appearance", name: "Theme selector", desc: "Pick a colour theme · " + Themes.palette.label,
           icon: Icons.palette, key: Config.actionKeys.theme, keep: true,
           words: "theme appearance colour color scheme dark light palette",

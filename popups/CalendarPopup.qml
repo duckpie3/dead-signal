@@ -340,7 +340,7 @@ Popup {
 
     Divider {}
 
-    // ── Focus timer ───────────────────────────────────────
+    // ── Deep Focus ────────────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
         Layout.leftMargin: 14
@@ -349,26 +349,33 @@ Popup {
         Layout.bottomMargin: 12
         spacing: 10
 
-        Glyph { path: Icons.tomato; size: 16; color: Theme.rust }
-
-        ColumnLayout {
-            spacing: 2
-            Txt { text: "Focus timer"; font.pixelSize: 13 }
-            Lb {
-                text: Pomodoro.active
-                    ? Pomodoro.phaseName(Pomodoro.phase) + " · " + (Pomodoro.ended ? "ready" : Pomodoro.fmt(Pomodoro.secsLeft))
-                    : Pomodoro.cfg.focus + " min · round " + Pomodoro.round + " of " + Pomodoro.rounds
-            }
+        Glyph {
+            path: Pomodoro.isIgnition ? Icons.zap : Icons.tomato
+            size: 16
+            color: Pomodoro.isIgnition ? Theme.sage : Theme.rust
         }
 
-        Item { Layout.fillWidth: true }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            Txt { text: "Deep Focus"; font.pixelSize: 13 }
+            Lb {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: Pomodoro.active
+                    ? Pomodoro.modeLabel(Pomodoro.mode) + " · " + (Pomodoro.ended ? "ready" : Pomodoro.fmt(Pomodoro.secsLeft))
+                    : Pomodoro.resumeNote !== ""
+                        ? "Next: " + Pomodoro.resumeNote
+                        : Pomodoro.modeLabel(Pomodoro.cfg.mode) + " · " + (Pomodoro.cfg.mode === "flow" ? "count-up" : (Pomodoro.cfg.mode === "ignition" ? Pomodoro.cfg.ignition : Pomodoro.cfg.focus) + " min")
+            }
+        }
 
         ActionButton {
             label: Pomodoro.active ? "Open" : "Start"
             primary: true
             onClicked: {
                 if (Pomodoro.active) root.openFocus();
-                else { Pomodoro.start(); root.dismissed(); }
+                else { root.dismissed(); Pomodoro.openStartPrompt(""); }
             }
         }
     }

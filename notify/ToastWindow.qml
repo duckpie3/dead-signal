@@ -13,7 +13,7 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
-    visible: (Notifs.toasts.length > 0 || Capture.toast !== null)
+    visible: (Notifs.toasts.length > 0 || Capture.toast !== null || Notifs.digestToast !== null)
         && (Hyprland.focusedMonitor === null || Hyprland.monitorFor(modelData) === Hyprland.focusedMonitor)
 
     anchors {
@@ -45,6 +45,9 @@ PanelWindow {
 
         // Screenshot and colour results sit on top of the notifications.
         CaptureToast {}
+
+        // Released notification digest banner.
+        DigestToast {}
 
         Repeater {
             model: ScriptModel {

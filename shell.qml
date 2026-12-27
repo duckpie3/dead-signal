@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import QtQuick
 import qs.bar
 import qs.capture
+import qs.focus
 import qs.launcher
 import qs.lock
 import qs.notify
@@ -16,8 +17,11 @@ import qs.config
 import qs.wallpaper
 
 ShellRoot {
-    // Ensure the lazy BatteryAlert singleton starts monitoring immediately.
-    Component.onCompleted: BatteryAlert.check()
+    // Ensure background singletons initialize cleanly on boot/reload.
+    Component.onCompleted: {
+        BatteryAlert.check();
+        Pomodoro.init();
+    }
 
     // One bar per screen.
     Variants {
@@ -52,6 +56,17 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
         CaptureWindow {}
+    }
+
+    // Deep Focus overlays (exit-first drift friction & Ignition/Closure/Offload prompt).
+    Variants {
+        model: Quickshell.screens
+        FocusFrictionWindow {}
+    }
+
+    Variants {
+        model: Quickshell.screens
+        FocusPromptWindow {}
     }
 
     // Session lock: covers every screen until the password is accepted and the shutters have opened.
@@ -176,14 +191,23 @@ ShellRoot {
         function current(): string { return Themes.palette.id; }
     }
 
-    // Focus timer:
-    //   bind = SUPER, F, exec, qs -c deadsignal ipc call focus toggle
+    // Deep Focus Engine:
+    //   bind = SUPER, F, exec, qs -c dead-signal ipc call focus toggle
+    //   bind = SUPER SHIFT, O, exec, qs -c dead-signal ipc call focus offload
     IpcHandler {
         target: "focus"
-        function toggle(): void { Pomodoro.toggle(); }
-        function start(): void { Pomodoro.start(); }
+        function toggle(): void { Pomodoro.toggleOrPrompt(); }
+        function start(): void { Pomodoro.openStartPrompt(""); }
+        function startQuick(goal: string, mode: string): void { Pomodoro.startSession(goal, mode); }
+        function ignite(): void { Pomodoro.openStartPrompt("ignition"); }
+        function flow(): void { Pomodoro.openStartPrompt("flow"); }
         function pause(): void { Pomodoro.pause(); }
+        function resume(): void { Pomodoro.start(); }
+        function close(): void { Pomodoro.requestClosure("break"); }
+        function offload(): void { Pomodoro.toggleOffloadPrompt(); }
+        function digest(): void { Notifs.flushDigest("manual"); }
         function reset(): void { Pomodoro.reset(); }
         function skip(): void { Pomodoro.skip(); }
+        function status(): string { return Pomodoro.statusJson(); }
     }
 }

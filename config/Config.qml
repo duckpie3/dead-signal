@@ -134,7 +134,8 @@ Singleton {
     // (see the README) and keep this list in step with them.
     readonly property var actionKeys: ({
         region: "Print", screen: "Shift Print", window: "Alt Print", picker: "Super Shift C",
-        recRegion: "Super Shift R", recScreen: "Super Alt R", wallpaper: "Super W", theme: "Super T"
+        recRegion: "Super Shift R", recScreen: "Super Alt R", wallpaper: "Super W", theme: "Super T",
+        focus: "Super F", offload: "Super Shift O"
     })
 
     // ── Themes ────────────────────────────────────────────
@@ -159,4 +160,44 @@ Singleton {
     readonly property bool greeterTty: true
     // Used only if no session files are found in /usr/share/wayland-sessions.
     readonly property var greeterFallbackSession: ["Hyprland"]
+
+    // ── Deep Focus Engine ─────────────────────────────────
+    // Default session mode: "ignition" (graded micro-start) | "pomodoro" | "flow"
+    readonly property string focusDefaultMode: "ignition"
+    readonly property int focusIgnitionMinutes: 3
+    readonly property int focusFlowBreakDivisor: 5        // proportional break = elapsed / 5 (clamped 5..25 min)
+    readonly property int focusFlowCueMinutes: 60         // gentle non-blocking effort cue (0 = off)
+    readonly property int focusIdleSeconds: 180           // Wayland IdleMonitor timeout (ignores video inhibitors)
+    readonly property int focusDriftDebounceMs: 2000      // grace window when cycling past windows
+    readonly property int focusFrictionDelaySeconds: 10   // One Sec countdown before override unlocks
+    readonly property int focusOverrideMinutes: 5         // temporary snooze pass after deliberate override
+    readonly property int focusLoosenDelayMinutes: 15     // asymmetric cooldown when weakening active guards
+
+    // Window classes (case-insensitive substring) and titles that count as drift during Focus Lock.
+    readonly property var focusDistractionClasses: [
+        "discord", "vesktop", "webcord", "steam", "lutris", "heroic"
+    ]
+    readonly property var focusDistractionTitles: [
+        "youtube shorts", "shorts - youtube", "reddit", "x.com", "/ x",
+        "twitter", "twitch", "tiktok", "instagram", "facebook", "hacker news"
+    ]
+    // Optional productive-procrastination patterns (e.g. [".config/quickshell", ".config/hypr"]).
+    // Empty by default; add paths here to flag dotfile tinkering during focus blocks.
+    readonly property var focusMetaTinkeringPatterns: []
+
+    // Value-aligned phrases for TypeOut on repeat overrides or rotated intervention #3.
+    readonly property var focusAffirmations: [
+        "I choose meaningful progress over easy relief",
+        "Five minutes of honest work beats an hour of scrolling",
+        "I am stepping away briefly and returning to my goal"
+    ]
+
+    // Scheduled notification digests (fixed release windows). Non-critical alerts are held
+    // during Focus Lock and between digest times, then released together on breaks or at these times.
+    readonly property bool focusDigestEnabled: true
+    readonly property var focusDigestTimes: ["12:00", "15:30", "18:30"]
+    // Apps whose notifications bypass digest batching (lowercase substring of appName / desktopEntry).
+    readonly property var focusBypassNotifApps: [
+        "focus timer", "dead signal", "battery", "upower", "alarm", "calendar"
+    ]
 }

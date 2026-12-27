@@ -9,6 +9,7 @@ QtObject {
 
     property bool read: false
     property bool toast: false            // currently shown as a toast
+    property bool batched: false          // held silently until break or scheduled digest release
     property bool entered: false          // entrance animation has already played
     property bool paused: false           // pointer is over the toast
     property real time: Date.now()        // when it arrived

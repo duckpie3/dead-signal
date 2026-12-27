@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
@@ -44,6 +45,15 @@ PanelWindow {
         trayMenuItem = item;
         trayMenuAnchor = anchorItem;
         popup = "tray";
+    }
+
+    Connections {
+        target: Notifs
+        function onOpenCenterRequested() {
+            if (Hyprland.focusedMonitor === null || Hyprland.monitorFor(root.screen) === Hyprland.focusedMonitor) {
+                root.popup = "notifs";
+            }
+        }
     }
 
     Item {
@@ -175,6 +185,7 @@ PanelWindow {
 
                 PomodoroCell {
                     id: focusCell
+                    active: root.popup === "focus"
                     onToggle: root.toggle("focus")
                 }
 
