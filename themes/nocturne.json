@@ -1,0 +1,17 @@
+{
+  "label": "Nocturne · rose",
+  "order": 7,
+
+  "stage": "#0B0910",
+  "bg": "#13101B",
+  "panel": "#1D1828",
+  "steel": "#2F2840",
+  "ivory": "#D8D0DF",
+  "ash": "#998EA8",
+  "dust": "#817691",
+  "copper": "#D1867C",
+  "teal": "#74A0B0",
+  "brass": "#CEB08A",
+  "sage": "#80AB96",
+  "rust": "#C75C78"
+}

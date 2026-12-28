@@ -1,0 +1,17 @@
+{
+  "label": "Tungsten · amber",
+  "order": 6,
+
+  "stage": "#090908",
+  "bg": "#121110",
+  "panel": "#1E1C19",
+  "steel": "#302C27",
+  "ivory": "#D6CEC0",
+  "ash": "#988F82",
+  "dust": "#827A6E",
+  "copper": "#CC744A",
+  "teal": "#6C9B92",
+  "brass": "#CEA25A",
+  "sage": "#8CA56D",
+  "rust": "#C45B54"
+}

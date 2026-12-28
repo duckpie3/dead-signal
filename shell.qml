@@ -183,7 +183,7 @@ ShellRoot {
 
     // Themes:
     //   bind = SUPER, T, exec, qs -c deadsignal ipc call theme next
-    //   ... ipc call theme set light        (dark, light, cold, ember, or one of yours)
+    //   ... ipc call theme set light        (dark, light, monolith, orbital, phosphor, tungsten, nocturne, or one of yours)
     IpcHandler {
         target: "theme"
         function next(): void { Themes.next(); }

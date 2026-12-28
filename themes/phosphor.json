@@ -1,0 +1,17 @@
+{
+  "label": "Nostromo · phosphor",
+  "order": 5,
+
+  "stage": "#080C0A",
+  "bg": "#0F1512",
+  "panel": "#18211C",
+  "steel": "#28362F",
+  "ivory": "#CED1C4",
+  "ash": "#8C9A8E",
+  "dust": "#738377",
+  "copper": "#C47D5A",
+  "teal": "#649E96",
+  "brass": "#B3C288",
+  "sage": "#6FB382",
+  "rust": "#C66561"
+}

@@ -1,0 +1,17 @@
+{
+  "label": "Monolith · noir",
+  "order": 3,
+
+  "stage": "#040405",
+  "bg": "#0A0A0C",
+  "panel": "#151518",
+  "steel": "#27272C",
+  "ivory": "#E6E6E2",
+  "ash": "#96969B",
+  "dust": "#76767C",
+  "copper": "#D9593D",
+  "teal": "#6FA3B0",
+  "brass": "#D0CFC9",
+  "sage": "#6FA987",
+  "rust": "#CF4A58"
+}

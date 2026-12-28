@@ -139,8 +139,9 @@ Singleton {
     })
 
     // ── Themes ────────────────────────────────────────────
-    // Themes are files in the `themes` folder, one each (dark, light, cold, ember). Copy one, rename it,
-    // change the colours, and it appears in the launcher's theme selector (`>` then "Theme selector").
+    // Themes are files in the `themes` folder, one each (dark, light, monolith, orbital, phosphor,
+    // tungsten, nocturne). Copy one, rename it, change the colours, and it appears in the launcher's
+    // theme selector (`>` then "Theme selector").
     // To switch from a key, bind  qs -c deadsignal ipc call theme next  (the label below is only a hint).
 
     // ── Lock screen ───────────────────────────────────────

@@ -129,8 +129,8 @@ Lock uses `loginctl lock-session`, so it needs a locker bound to that event
 
 ## Themes
 
-Four are built in: **Dead Signal** (dark, the default), **Bleached Signal** (light), **Cold Signal** (slate) and
-**Ember** (dust storm). Every colour in the shell comes from the active theme, so the bar, popups, launcher,
+Seven are built in: **Dead Signal** (dark, the default), **Ceramic** (light), **Monolith** (noir),
+**Orbital** (midnight), **Nostromo** (phosphor), **Tungsten** (amber) and **Nocturne** (rose). Every colour in the shell comes from the active theme, so the bar, popups, launcher,
 notifications, lock screen and pickers all change together.
 
 Pick one in the launcher: type `>`, choose **Theme selector**, then Enter on a theme. Each row shows a small
@@ -141,7 +141,8 @@ can try several; Backspace goes back to the `>` list and Esc closes. Or bind a k
 bind = SUPER, T, exec, qs -c deadsignal ipc call theme next
 ```
 
-`ipc call theme set light` picks one by id (the file name: `dark`, `light`, `cold`, `ember`, or yours) and
+`ipc call theme set light` picks one by id (the file name: `dark`, `light`, `monolith`, `orbital`, `phosphor`,
+`tungsten`, `nocturne`, or yours) and
 `ipc call theme current` prints the active id. The choice is remembered in `~/.local/state/deadsignal/theme.json`.
 
 **Your own theme:** every theme is one file in the `themes` folder. Copy `themes/dark.json` to
@@ -152,7 +153,7 @@ theme id (default `dark`), so a theme can be a label and a few colours.
 | Key | Used for |
 | --- | --- |
 | `label` | name shown in the selector |
-| `order` | position in the list (optional, built-ins are 1–4, the rest sort by name after them) |
+| `order` | position in the list (optional, built-ins are 1–7, the rest sort by name after them) |
 | `base` | theme that supplies any missing colour (optional) |
 | `stage` | backdrop behind the lock screen, wallpaper picker and screenshot overlay |
 | `bg` `panel` `steel` | bar background, cells and popups, hover / borders / empty segments |

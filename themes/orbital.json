@@ -1,0 +1,17 @@
+{
+  "label": "Orbital · midnight",
+  "order": 4,
+
+  "stage": "#080B12",
+  "bg": "#0E131E",
+  "panel": "#161E2E",
+  "steel": "#26324B",
+  "ivory": "#CDD7E6",
+  "ash": "#8998B2",
+  "dust": "#70809C",
+  "copper": "#C97D63",
+  "teal": "#63A3B8",
+  "brass": "#96B8D9",
+  "sage": "#6FA991",
+  "rust": "#C45E72"
+}
