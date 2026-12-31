@@ -364,19 +364,18 @@ Popup {
                 elide: Text.ElideRight
                 text: Pomodoro.active
                     ? Pomodoro.modeLabel(Pomodoro.mode) + " · " + (Pomodoro.ended ? "ready" : Pomodoro.fmt(Pomodoro.secsLeft))
-                    : Pomodoro.resumeNote !== ""
-                        ? "Next: " + Pomodoro.resumeNote
-                        : Pomodoro.modeLabel(Pomodoro.cfg.mode) + " · " + (Pomodoro.cfg.mode === "flow" ? "count-up" : (Pomodoro.cfg.mode === "ignition" ? Pomodoro.cfg.ignition : Pomodoro.cfg.focus) + " min")
+                    : Pomodoro.openTodayCount > 0
+                        ? ("01 · " + Pomodoro.todayTasks[0].title)
+                        : Pomodoro.resumeNote !== ""
+                            ? "Next: " + Pomodoro.resumeNote
+                            : Pomodoro.modeLabel(Pomodoro.cfg.mode) + " · add tasks to start"
             }
         }
 
         ActionButton {
-            label: Pomodoro.active ? "Open" : "Start"
+            label: "Open"
             primary: true
-            onClicked: {
-                if (Pomodoro.active) root.openFocus();
-                else { root.dismissed(); Pomodoro.openStartPrompt(""); }
-            }
+            onClicked: root.openFocus()
         }
     }
 }

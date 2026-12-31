@@ -36,6 +36,7 @@ Singleton {
         property bool flowCueFired: false
 
         property string currentGoal: ""
+        property string activeTaskId: ""
         property real focusScore: 100.0
         property bool driftActive: false
         property double driftStartedAt: 0
@@ -66,6 +67,7 @@ Singleton {
     property alias elapsedSec: live.elapsedSec
     property alias endAt: live.endAt
     property alias currentGoal: live.currentGoal
+    property alias activeTaskId: live.activeTaskId
     property alias focusScore: live.focusScore
     property alias driftActive: live.driftActive
     property alias driftApp: live.driftApp
@@ -105,6 +107,7 @@ Singleton {
 
     property string resumeNote: ""
     property string lastGoal: ""
+    property var tasks: []                              // [{ id, title, bucket: "today"|"backlog", done, resumeStep, createdAt, doneAt }]
     property var offloads: []                           // [{ id, text, ts, done }]
     property var todayStats: ({ day: "", done: 0, focusSec: 0, comebacks: 0, reorientations: 0, overrides: 0 })
     property var history: []                            // rolling 14 days [{ day, done, focusSec, comebacks }]
@@ -139,6 +142,20 @@ Singleton {
     readonly property int comebacksToday: (root.tickNo, todayStats.day === root.today() ? (todayStats.comebacks || 0) : 0)
     readonly property int reorientationsToday: (root.tickNo, todayStats.day === root.today() ? (todayStats.reorientations || 0) : 0)
     readonly property int openOffloadCount: offloads.filter(o => !o.done).length
+    readonly property var todayTasks: (tasks || []).filter(t => !t.done && t.bucket === "today")
+    readonly property var backlogTasks: (tasks || []).filter(t => !t.done && t.bucket !== "today")
+    readonly property var doneTasks: (tasks || []).filter(t => t.done).slice(0, 12)
+    readonly property int openTodayCount: todayTasks.length
+    readonly property int openBacklogCount: backlogTasks.length
+    readonly property var activeTask: {
+        const id = live.activeTaskId;
+        if (!id) return null;
+        const list = root.tasks || [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === id) return list[i];
+        }
+        return null;
+    }
 
     // Rolling 14-day zero-shame comeback count (days with >= 1 block, >= 2m focus, or >= 1 comeback).
     readonly property int daysReturned: {
@@ -364,7 +381,7 @@ Singleton {
         live.promptMode = "";
     }
 
-    function startSession(goalText, modeName) {
+    function startSession(goalText, modeName, taskId) {
         const chosen = (modeName === "ignition" || modeName === "pomodoro" || modeName === "flow")
             ? modeName : (cfg.mode || Config.focusDefaultMode);
         const cleanGoal = (goalText || "").trim();
@@ -377,6 +394,7 @@ Singleton {
         live.elapsedSec = 0;
         live.flowCueFired = false;
         live.currentGoal = cleanGoal;
+        live.activeTaskId = taskId || "";
         live.focusScore = 100.0;
         live.driftActive = false;
         live.driftStartedAt = 0;
@@ -409,7 +427,8 @@ Singleton {
         // Credit the completed ignition micro-start seconds.
         if (live.elapsedSec > 0) recordStats({ focusSec: live.elapsedSec });
         const carriedGoal = live.currentGoal;
-        startSession(carriedGoal, nextMode);
+        const carriedTaskId = live.activeTaskId;
+        startSession(carriedGoal, nextMode, carriedTaskId);
     }
 
     function run() {
@@ -421,7 +440,9 @@ Singleton {
     // Start from idle (direct), or resume from paused / ready.
     function start() {
         if (!live.active) {
-            startSession(root.resumeNote || root.lastGoal || "", cfg.mode || Config.focusDefaultMode);
+            const top = root.todayTasks.length > 0 ? root.todayTasks[0] : null;
+            if (top) startTask(top.id, cfg.mode || Config.focusDefaultMode);
+            else startSession(root.resumeNote || root.lastGoal || "", cfg.mode || Config.focusDefaultMode, "");
             return;
         }
         if (ignitionDone) {
@@ -464,11 +485,21 @@ Singleton {
         live.promptMode = "close";
     }
 
-    function commitClosure(nextStep, actionOverride) {
+    function commitClosure(nextStep, actionOverride, markTaskDone) {
         const act = actionOverride || live.pendingCloseAction || "break";
         const cleanNote = (nextStep || "").trim();
         if (cleanNote !== "") root.resumeNote = cleanNote;
         live.promptMode = "";
+
+        if (live.activeTaskId !== "") {
+            const tid = live.activeTaskId;
+            if (markTaskDone) {
+                setTaskFields(tid, { done: true, doneAt: Date.now(), resumeStep: "" });
+                live.activeTaskId = "";
+            } else if (cleanNote !== "") {
+                setTaskFields(tid, { resumeStep: cleanNote });
+            }
+        }
 
         if (live.phase === "focus" && live.active) {
             const focusedSec = live.elapsedSec;
@@ -487,6 +518,7 @@ Singleton {
             live.elapsedSec = 0;
             live.phase = "focus";
             live.rem = dur("focus");
+            live.activeTaskId = "";
             save();
             return;
         }
@@ -524,6 +556,7 @@ Singleton {
         live.overrideKey = "";
         live.phase = "focus";
         live.rem = dur("focus");
+        live.activeTaskId = "";
         applyVisuals(false);
     }
 
@@ -593,6 +626,123 @@ Singleton {
             notify(was === "focus" ? "Focus block complete" : "Break complete",
                 (go ? "Now: " : "Next: ") + n + (mins > 0 ? ", " + mins + " min" : "")
                 + (go ? "" : ". Log your next step or start from the bar."));
+        }
+    }
+
+    // ── Today (max 3) & Backlog Task Queue ────────────────
+    function setTaskFields(id, patch) {
+        root.tasks = (root.tasks || []).map(t => t.id === id ? Object.assign({}, t, patch) : t);
+        save();
+    }
+
+    function addTask(title, preferredBucket) {
+        const clean = (title || "").trim();
+        if (!clean) return "";
+        const openToday = (root.tasks || []).filter(t => !t.done && t.bucket === "today").length;
+        const bucket = preferredBucket === "backlog" ? "backlog" : (openToday < 3 ? "today" : "backlog");
+        const id = "t_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+        const item = {
+            id: id,
+            title: clean,
+            bucket: bucket,
+            done: false,
+            resumeStep: "",
+            createdAt: Date.now(),
+            doneAt: 0
+        };
+        root.tasks = (root.tasks || []).concat([item]).slice(-80);
+        save();
+        return id;
+    }
+
+    function startTask(taskId, modeOverride) {
+        const list = root.tasks || [];
+        let target = null;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === taskId) { target = list[i]; break; }
+        }
+        if (!target) return false;
+        if (target.done) setTaskFields(taskId, { done: false, doneAt: 0 });
+        const chosenMode = (modeOverride === "ignition" || modeOverride === "pomodoro" || modeOverride === "flow")
+            ? modeOverride : (live.mode || cfg.mode || Config.focusDefaultMode);
+        startSession(target.title, chosenMode, target.id);
+        return true;
+    }
+
+    function tieBreakStart(modeOverride) {
+        const chosenMode = (modeOverride === "ignition" || modeOverride === "pomodoro" || modeOverride === "flow")
+            ? modeOverride : (live.mode || cfg.mode || Config.focusDefaultMode);
+        let pool = root.todayTasks;
+        if (pool.length === 0 && root.backlogTasks.length > 0) {
+            moveTaskBucket(root.backlogTasks[0].id, "today");
+            pool = root.todayTasks;
+        }
+        if (pool.length === 0) {
+            openStartPrompt(chosenMode);
+            return false;
+        }
+        const picked = pool.length === 1
+            ? pool[0]
+            : pool[Math.floor(Math.random() * pool.length)];
+        return startTask(picked.id, chosenMode);
+    }
+
+    function toggleTaskDone(taskId) {
+        const list = root.tasks || [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === taskId) {
+                const nextDone = !list[i].done;
+                setTaskFields(taskId, { done: nextDone, doneAt: nextDone ? Date.now() : 0 });
+                if (nextDone && live.activeTaskId === taskId) live.activeTaskId = "";
+                return;
+            }
+        }
+    }
+
+    function moveTaskBucket(taskId, targetBucket) {
+        const bucket = targetBucket === "today" ? "today" : "backlog";
+        let list = (root.tasks || []).slice();
+        if (bucket === "today") {
+            const openToday = list.filter(t => !t.done && t.bucket === "today" && t.id !== taskId);
+            // Enforce strict 3-slot Today cap by gently parking the 3rd item into Backlog.
+            if (openToday.length >= 3) {
+                const demoteId = openToday[openToday.length - 1].id;
+                list = list.map(t => t.id === demoteId ? Object.assign({}, t, { bucket: "backlog" }) : t);
+            }
+        }
+        root.tasks = list.map(t => t.id === taskId ? Object.assign({}, t, { bucket: bucket, done: false }) : t);
+        save();
+    }
+
+    function promoteTaskTop(taskId) {
+        const list = (root.tasks || []).slice();
+        const idx = list.findIndex(t => t.id === taskId);
+        if (idx <= 0) return;
+        const item = list.splice(idx, 1)[0];
+        list.unshift(item);
+        root.tasks = list;
+        save();
+    }
+
+    function removeTask(taskId) {
+        if (live.activeTaskId === taskId) live.activeTaskId = "";
+        root.tasks = (root.tasks || []).filter(t => t.id !== taskId);
+        save();
+    }
+
+    function clearDoneTasks() {
+        root.tasks = (root.tasks || []).filter(t => !t.done);
+        save();
+    }
+
+    function promoteOffloadToTask(offloadId) {
+        const list = root.offloads || [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === offloadId) {
+                addTask(list[i].text, "today");
+                removeOffload(offloadId);
+                return;
+            }
         }
     }
 
@@ -1107,6 +1257,7 @@ Singleton {
                 }
                 if (typeof o.resumeNote === "string") root.resumeNote = o.resumeNote;
                 if (typeof o.lastGoal === "string") root.lastGoal = o.lastGoal;
+                if (Array.isArray(o.tasks)) root.tasks = o.tasks.slice(-80);
                 if (Array.isArray(o.offloads)) root.offloads = o.offloads.slice(0, 40);
                 if (o.todayStats && typeof o.todayStats === "object") root.todayStats = o.todayStats;
                 if (Array.isArray(o.history)) root.history = o.history.slice(0, 14);
@@ -1139,6 +1290,7 @@ Singleton {
             cfg: root.cfg,
             resumeNote: root.resumeNote,
             lastGoal: root.lastGoal,
+            tasks: root.tasks,
             offloads: root.offloads,
             todayStats: root.todayStats,
             history: root.history,

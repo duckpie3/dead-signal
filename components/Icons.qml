@@ -55,4 +55,6 @@ Singleton {
     readonly property string check:     "M20 6 L9 17 l-5 -5"
     readonly property string reply:     "M9 17 l-5 -5 5 -5 M20 18 v-2 a4 4 0 0 0 -4 -4 H4"
     readonly property string note:      "M14 2 H6 a2 2 0 0 0 -2 2 v16 a2 2 0 0 0 2 2 h12 a2 2 0 0 0 2 -2 V8 Z M14 2 v6 h6 M8 13 h8 M8 17 h5"
+    readonly property string arrowUp:   "M12 19 V5 M5 12 l7 -7 7 7"
+    readonly property string arrowDown: "M12 5 v14 M19 12 l-7 7 -7 -7"
 }

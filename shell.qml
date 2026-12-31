@@ -214,6 +214,8 @@ ShellRoot {
         function resume(): void { Pomodoro.start(); }
         function close(): void { Pomodoro.requestClosure("break"); }
         function offload(): void { Pomodoro.toggleOffloadPrompt(); }
+        function addTask(title: string): void { Pomodoro.addTask(title, "today"); }
+        function tieBreak(): void { Pomodoro.tieBreakStart(""); }
         function digest(): void { Notifs.flushDigest("manual"); }
         function reset(): void { Pomodoro.reset(); }
         function skip(): void { Pomodoro.skip(); }

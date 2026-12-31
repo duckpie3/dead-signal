@@ -8,8 +8,8 @@ import qs.components
 import qs.services
 
 // Centered keyboard-driven capture overlay serving three behavioral moments:
-//   - "start"   : Micro-Start Ignition / Pomodoro / Flowtime launch (pre-filled with Ready-to-Resume)
-//   - "close"   : Ready-to-Resume 1-line next-step capture before break or stop
+//   - "start"   : Micro-Start Ignition / Pomodoro / Flowtime launch with Today task picker
+//   - "close"   : Ready-to-Resume 1-line next-step capture (+ optional "Mark task done")
 //   - "offload" : 2-second Thought Offload scratchpad without leaving your workspace
 PanelWindow {
     id: win
@@ -30,11 +30,19 @@ PanelWindow {
     WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     property string selectedMode: Pomodoro.cfg.mode || Config.focusDefaultMode
+    property int taskSel: 0
+    property bool markDone: false
+
     readonly property var startModes: [
         { id: "ignition", label: "Ignition", sub: Pomodoro.cfg.ignition + "m" },
         { id: "pomodoro", label: "Pomodoro", sub: Pomodoro.cfg.focus + "m" },
         { id: "flow",     label: "Flowtime", sub: "∞" }
     ]
+
+    readonly property var todayList: Pomodoro.todayTasks
+    readonly property int safeTaskSel: Math.min(taskSel, Math.max(0, todayList.length - 1))
+    readonly property bool hasTodayTasks: todayList.length > 0
+    readonly property var recentOffloads: Pomodoro.offloads.filter(o => !o.done).slice(0, 4)
 
     readonly property color accent: {
         if (mode === "close") return Theme.brass;
@@ -44,8 +52,6 @@ PanelWindow {
         return Theme.rust;
     }
 
-    readonly property var recentOffloads: Pomodoro.offloads.filter(o => !o.done).slice(0, 4)
-
     function cycleStartMode(dir) {
         const ids = ["ignition", "pomodoro", "flow"];
         const i = (ids.indexOf(win.selectedMode) + dir + ids.length) % ids.length;
@@ -54,9 +60,25 @@ PanelWindow {
 
     function submitPrimary(shift) {
         if (win.mode === "start") {
-            Pomodoro.startSession(input.text, win.selectedMode);
+            const typed = input.text.trim();
+            if (typed !== "") {
+                // If typed matches a Today task title, link it; otherwise add to Today and launch.
+                for (let i = 0; i < win.todayList.length; i++) {
+                    if (win.todayList[i].title.toLowerCase() === typed.toLowerCase()) {
+                        Pomodoro.startTask(win.todayList[i].id, win.selectedMode);
+                        return;
+                    }
+                }
+                const newId = Pomodoro.addTask(typed, "today");
+                if (newId) Pomodoro.startTask(newId, win.selectedMode);
+                else Pomodoro.startSession(typed, win.selectedMode, "");
+            } else if (win.hasTodayTasks) {
+                Pomodoro.startTask(win.todayList[win.safeTaskSel].id, win.selectedMode);
+            } else {
+                Pomodoro.startSession(Pomodoro.resumeNote || "", win.selectedMode, "");
+            }
         } else if (win.mode === "close") {
-            Pomodoro.commitClosure(input.text, shift ? "stop" : "break");
+            Pomodoro.commitClosure(input.text, shift ? "stop" : "break", win.markDone);
         } else if (win.mode === "offload") {
             if (input.text.trim() !== "") {
                 Pomodoro.addOffload(input.text);
@@ -68,32 +90,24 @@ PanelWindow {
         }
     }
 
-    onShownChanged: {
-        if (shown) {
-            if (win.mode === "start") {
-                win.selectedMode = Pomodoro.promptInitMode || Pomodoro.cfg.mode || Config.focusDefaultMode;
-                input.text = Pomodoro.resumeNote !== "" ? Pomodoro.resumeNote : "";
-                input.forceActiveFocus();
-                if (input.text !== "") input.selectAll();
-            } else {
-                input.text = "";
-                input.forceActiveFocus();
-            }
-        }
-    }
-
-    onModeChanged: {
-        if (shown) {
-            if (mode === "start") {
-                win.selectedMode = Pomodoro.promptInitMode || Pomodoro.cfg.mode || Config.focusDefaultMode;
-                input.text = Pomodoro.resumeNote !== "" ? Pomodoro.resumeNote : "";
-                if (input.text !== "") input.selectAll();
-            } else {
-                input.text = "";
-            }
+    function syncForOpen() {
+        win.taskSel = 0;
+        win.markDone = false;
+        if (win.mode === "start") {
+            win.selectedMode = Pomodoro.promptInitMode || Pomodoro.cfg.mode || Config.focusDefaultMode;
+            // When Today tasks exist, leave input blank so Enter launches task #1 immediately
+            // (or user can type a fresh task right away).
+            input.text = (!win.hasTodayTasks && Pomodoro.resumeNote !== "") ? Pomodoro.resumeNote : "";
+            input.forceActiveFocus();
+            if (input.text !== "") input.selectAll();
+        } else {
+            input.text = "";
             input.forceActiveFocus();
         }
     }
+
+    onShownChanged: if (shown) syncForOpen()
+    onModeChanged: if (shown) syncForOpen()
 
     Rectangle {
         anchors.fill: parent
@@ -118,10 +132,10 @@ PanelWindow {
         duration: Theme.reduceMotion ? 0 : 250
         closeDuration: Theme.reduceMotion ? 0 : 140
         lineColor: win.accent
-        width: 540
+        width: 560
         height: body.implicitHeight + 2
         x: Math.round((parent.width - width) / 2)
-        y: Math.round(parent.height * 0.24)
+        y: Math.round(parent.height * 0.22)
 
         MouseArea { anchors.fill: parent }
 
@@ -147,7 +161,7 @@ PanelWindow {
             // ── Header ────────────────────────────────────
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 16
+                Layout.leftMargin: 18
                 Layout.rightMargin: 12
                 Layout.topMargin: 14
                 Layout.bottomMargin: 12
@@ -180,69 +194,40 @@ PanelWindow {
             RowLayout {
                 visible: win.mode === "start"
                 Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
                 Layout.bottomMargin: 12
-                spacing: 1
+                spacing: 6
 
                 Repeater {
                     model: win.startModes
-                    Item {
-                        id: mtab
+                    ModeTab {
                         required property var modelData
-                        readonly property bool on: win.selectedMode === modelData.id
 
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
-                        implicitHeight: 30
-
-                        Rectangle {
-                            anchors.fill: parent
-                            color: mtab.on ? Theme.steel : (mtMouse.containsMouse ? Theme.panel : Theme.bg)
-                            Behavior on color { ColorAnimation { duration: Theme.animMs } }
-                        }
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: mtab.on ? parent.width : 0
-                            height: 2
-                            color: mtab.modelData.id === "ignition" ? Theme.sage
-                                : mtab.modelData.id === "flow" ? Theme.teal
-                                : Theme.rust
-                            Behavior on width { NumberAnimation { duration: Theme.animMs; easing.type: Easing.OutCubic } }
-                        }
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 7
-                            Lb {
-                                text: mtab.modelData.label
-                                color: mtab.on || mtMouse.containsMouse ? Theme.ivory : Theme.dust
-                            }
-                            Mono {
-                                text: mtab.modelData.sub
-                                font.pixelSize: 10
-                                color: Theme.dust
-                            }
-                        }
-                        MouseArea {
-                            id: mtMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                win.selectedMode = mtab.modelData.id;
-                                input.forceActiveFocus();
-                            }
+                        implicitHeight: 34
+                        cut: 5
+                        label: modelData.label
+                        sub: modelData.sub
+                        active: win.selectedMode === modelData.id
+                        accent: modelData.id === "ignition" ? Theme.sage
+                              : modelData.id === "flow" ? Theme.teal
+                              : Theme.rust
+                        onClicked: {
+                            win.selectedMode = modelData.id;
+                            input.forceActiveFocus();
                         }
                     }
                 }
             }
 
-            // ── Ready-to-Resume preview chip (Start mode) ─
+            // ── Ready-to-Resume chip (only when no Today tasks exist) ─
             Item {
-                visible: win.mode === "start" && Pomodoro.resumeNote !== ""
+                visible: win.mode === "start" && !win.hasTodayTasks && Pomodoro.resumeNote !== ""
                 Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
                 Layout.bottomMargin: 10
                 implicitHeight: resumeRow.implicitHeight + 14
 
@@ -283,11 +268,13 @@ PanelWindow {
             Txt {
                 visible: win.mode === "close"
                 Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
                 Layout.bottomMargin: 10
-                text: "Log the exact next concrete step (file, failing test, or function) so your brain can disengage cleanly."
-                color: Theme.ash
+                text: win.markDone
+                    ? "Task will be marked complete — press Enter to take your break."
+                    : "Log the exact next concrete step (file, failing test, or function) so your brain can disengage cleanly."
+                color: win.markDone ? Theme.sage : Theme.ash
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
             }
@@ -295,9 +282,9 @@ PanelWindow {
             // ── Main single-line TextInput ────────────────
             Item {
                 Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
-                Layout.bottomMargin: 14
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
+                Layout.bottomMargin: 12
                 implicitHeight: 44
 
                 Chamfer { anchors.fill: parent; cut: 6; fillColor: input.activeFocus ? win.accent : Theme.steel }
@@ -344,18 +331,22 @@ PanelWindow {
                             visible: input.text === ""
                             anchors.verticalCenter: parent.verticalCenter
                             text: win.mode === "close"
-                                ? "Next concrete step (e.g. parser.rs:142 fix edge case)…"
+                                ? (win.markDone ? "Optional note (task marked complete)…" : "Next concrete step (e.g. parser.rs:142 fix edge case)…")
                                 : win.mode === "offload"
                                     ? "Dump intrusive thought and return immediately…"
-                                    : win.selectedMode === "ignition"
-                                        ? "Tiny 3-min entry step (open file, write stub)…"
-                                        : "Single concrete goal for this block…"
+                                    : win.hasTodayTasks
+                                        ? "Enter launches selected Today task · or type a new task…"
+                                        : win.selectedMode === "ignition"
+                                            ? "Tiny 3-min entry step (open file, write stub)…"
+                                            : "Single concrete goal for this block…"
                             color: Theme.dust
                             font: input.font
                         }
 
                         Keys.onPressed: event => {
                             const shift = !!(event.modifiers & Qt.ShiftModifier);
+                            const ctrl = !!(event.modifiers & Qt.ControlModifier);
+                            const alt = !!(event.modifiers & Qt.AltModifier);
                             if (event.key === Qt.Key_Escape) {
                                 Pomodoro.closePrompt();
                                 event.accepted = true;
@@ -368,9 +359,175 @@ PanelWindow {
                             } else if (win.mode === "start" && event.key === Qt.Key_Backtab) {
                                 win.cycleStartMode(-1);
                                 event.accepted = true;
+                            } else if (win.mode === "start" && win.hasTodayTasks && (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N))) {
+                                win.taskSel = (win.safeTaskSel + 1) % win.todayList.length;
+                                event.accepted = true;
+                            } else if (win.mode === "start" && win.hasTodayTasks && (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P))) {
+                                win.taskSel = (win.safeTaskSel + win.todayList.length - 1) % win.todayList.length;
+                                event.accepted = true;
+                            } else if (win.mode === "start" && alt && event.key >= Qt.Key_1 && event.key <= Qt.Key_3) {
+                                const idx = event.key - Qt.Key_1;
+                                if (idx < win.todayList.length) Pomodoro.startTask(win.todayList[idx].id, win.selectedMode);
+                                event.accepted = true;
+                            } else if (win.mode === "close" && ctrl && event.key === Qt.Key_D && Pomodoro.activeTask !== null) {
+                                win.markDone = !win.markDone;
+                                event.accepted = true;
                             }
                         }
                     }
+                }
+            }
+
+            // ── Today Task Picker (Start mode) ────────────
+            ColumnLayout {
+                visible: win.mode === "start" && win.hasTodayTasks
+                Layout.fillWidth: true
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
+                Layout.bottomMargin: 14
+                spacing: 5
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Lb { text: "TODAY QUEUE · ↑↓ SELECT · ENTER TO LOCK IN"; color: Theme.dust; Layout.fillWidth: true }
+                    ActionButton {
+                        visible: win.todayList.length >= 2
+                        label: "Tie-break"
+                        accent: win.accent
+                        onClicked: Pomodoro.tieBreakStart(win.selectedMode)
+                    }
+                }
+
+                Repeater {
+                    model: win.todayList
+
+                    Item {
+                        id: strow
+                        required property var modelData
+                        required property int index
+                        readonly property bool sel: input.text.trim() === "" && win.safeTaskSel === index
+                        readonly property bool hasResume: !!(modelData.resumeStep && modelData.resumeStep !== "")
+
+                        Layout.fillWidth: true
+                        implicitHeight: hasResume ? 48 : 38
+
+                        Chamfer {
+                            anchors.fill: parent
+                            cut: 4
+                            fillColor: (strow.sel || stMouse.containsMouse) ? Theme.steel : Theme.bg
+                            Behavior on fillColor { ColorAnimation { duration: Theme.animMs } }
+                        }
+                        Rectangle {
+                            visible: strow.sel
+                            x: 0; y: 0; width: 2; height: parent.height
+                            color: win.accent
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 10
+
+                            Mono {
+                                text: "0" + (strow.index + 1)
+                                font.pixelSize: 10
+                                color: strow.sel ? win.accent : Theme.dust
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 2
+                                Txt {
+                                    Layout.fillWidth: true
+                                    text: strow.modelData.title
+                                    font.pixelSize: 13
+                                    font.weight: strow.sel ? Font.Medium : Font.Normal
+                                    color: strow.sel ? Theme.ivory : Theme.ash
+                                    elide: Text.ElideRight
+                                }
+                                Lb {
+                                    visible: strow.hasResume
+                                    Layout.fillWidth: true
+                                    text: "NEXT · " + strow.modelData.resumeStep
+                                    color: Theme.brass
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Glyph {
+                                path: Icons.play
+                                size: 11
+                                color: strow.sel ? win.accent : Theme.dust
+                            }
+                        }
+
+                        MouseArea {
+                            id: stMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: win.taskSel = strow.index
+                            onClicked: Pomodoro.startTask(strow.modelData.id, win.selectedMode)
+                        }
+                    }
+                }
+            }
+
+            // ── Mark Task Done toggle (Close mode when linked to a task) ─
+            Item {
+                visible: win.mode === "close" && Pomodoro.activeTask !== null
+                Layout.fillWidth: true
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
+                Layout.bottomMargin: 14
+                implicitHeight: 36
+
+                Chamfer {
+                    anchors.fill: parent
+                    cut: 4
+                    fillColor: win.markDone ? Theme.steel : Theme.bg
+                }
+                Rectangle {
+                    visible: win.markDone
+                    x: 0; y: 0; width: 2; height: parent.height
+                    color: Theme.sage
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 10
+
+                    Rectangle {
+                        implicitWidth: 16
+                        implicitHeight: 16
+                        color: win.markDone ? Theme.sage : "transparent"
+                        border.width: 1
+                        border.color: win.markDone ? Theme.sage : Theme.steel
+                        Glyph {
+                            visible: win.markDone
+                            anchors.centerIn: parent
+                            path: Icons.check
+                            size: 11
+                            color: Theme.bg
+                        }
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: Pomodoro.activeTask ? ("Mark done: " + Pomodoro.activeTask.title) : ""
+                        font.pixelSize: 12
+                        color: win.markDone ? Theme.ivory : Theme.ash
+                        elide: Text.ElideRight
+                    }
+                    Keycap { key: "CTRL+D"; label: "" }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { win.markDone = !win.markDone; input.forceActiveFocus(); }
                 }
             }
 
@@ -378,8 +535,8 @@ PanelWindow {
             ColumnLayout {
                 visible: win.mode === "offload" && win.recentOffloads.length > 0
                 Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
+                Layout.leftMargin: 18
+                Layout.rightMargin: 18
                 Layout.bottomMargin: 12
                 spacing: 4
 
@@ -474,7 +631,7 @@ PanelWindow {
                     ActionButton {
                         visible: win.mode === "close"
                         label: "Skip note"
-                        onClicked: Pomodoro.commitClosure("", Pomodoro.pendingCloseAction)
+                        onClicked: Pomodoro.commitClosure("", Pomodoro.pendingCloseAction, win.markDone)
                     }
                     ActionButton {
                         label: win.mode === "close" ? "Save & Break"

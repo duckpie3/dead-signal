@@ -27,13 +27,14 @@ bind = SUPER ALT, F,   exec, qs -c dead-signal ipc call focus ignite
 ```
 
 ### Starting Without Keybinds
-You can also launch and control everything from the shell UI:
-- **Clock popup**: click the clock in the bar → click **Start** (or **Open** while active) in the **Deep Focus** row at the bottom.
-- **Launcher**: open the launcher, type `>`, and select **Start focus session**, **Thought offload**, **End block & log next step**, or **Flush notification digest**.
-- **Bar pill** (visible whenever a session is active):
-  - **Left click**: open the Deep Focus popup.
+You can also launch and control everything directly from the bar:
+- **Bar beacon cell** (always visible left of the clock):
+  - **When idle**: glows with a hairline accent chamfer, breathing beacon pip, and periodic phosphor sweep showing `FOCUS 03` (or `TASKS 00`). **Left click** opens the **Today Queue + Focus Hub** directly.
+  - **When active**: expands into the live timer, truncated 1-line goal, and ACTrain 5-segment meter.
   - **Right click**: open the 2-second Thought Offload scratchpad.
-  - **Middle click**: pause / resume the active timer.
+  - **Middle click**: pause / resume (or open the Start prompt when idle).
+- **Launcher**: open the launcher, type `>`, and select **Start focus session**, **Tie-break & start focus**, **Thought offload**, **End block & log next step**, or **Flush notification digest**.
+- **Clock popup**: click **Open** on the **Deep Focus** row to jump into the Focus Hub.
 
 ---
 
@@ -53,11 +54,13 @@ You can switch modes anytime with `Tab` / `Shift+Tab` inside the Start prompt or
 
 ## 3. The 5-Step Daily Workflow
 
-### Step 1 — Start / Ignite (`SUPER + F`)
-Press `SUPER + F` (or `qs -c dead-signal ipc call focus start`) to open the centered Start prompt:
-- If you logged a **Ready-to-Resume** step at the end of your previous session, it appears in a brass chip and is **pre-filled and selected** — press `Enter` immediately to jump right back in, or start typing to replace it.
-- Press `Tab` to switch between **Ignition**, **Pomodoro**, and **Flowtime**.
-- Press `Enter` to lock in (`Esc` cancels).
+### Step 1 — Pick a Task & Start (Bar Beacon or `SUPER + F`)
+To avoid staring at a blank prompt when deciding what to do next, use the **Two-Bucket Task Queue** built directly into the Focus popup:
+- **TODAY QUEUE (capped at 3 slots: `01 Flagship`, `02`, `03`)**: Type into the quick-add bar and press `Enter`. Tasks fill Today up to 3 items and automatically spill into **Backlog** once Today is full.
+- **Start directly**: Pick your mode tab at the top (**Ignition**, **Pomodoro**, or **Flow**), then click **`▶`** on any task row to lock into that exact task immediately.
+- **Frozen between 2–3 tasks?**: Click **Tie-break** (or run `qs -c dead-signal ipc call focus tieBreak`) to pick one of your Today tasks and launch right away.
+- **Manage tasks calmly**: Hover a Today row to pin it to `#1` (`↑`), park it in Backlog (`↓`), or delete (`×`), or hover its slot number (`01`) to check it off (`✓`). Open the **Backlog** drawer to promote parked tasks (`↑ Today`), launch them directly, or clear completed tasks. In the **Thought offload** drawer, click **`→ Task`** on any captured thought to turn it into a task.
+- **Keyboard launch (`SUPER + F`)**: Shows your Today tasks right underneath the prompt — press `↑`/`↓` (or `Alt+1..3`) + `Enter` to launch immediately, or type a brand-new task and press `Enter` to add and start it.
 
 ### Step 2 — Deep Flow Lock
 While your focus block is running (`IGN`, `FOC`, or `FLW`):
@@ -76,7 +79,8 @@ Whenever a random side-quest, bug idea, or urge to look something up hits mid-bl
 ### Step 4 — Ready-to-Resume Closure (`SUPER + SHIFT + F`)
 When you finish a block or decide to step away for a break:
 - Press `SUPER + SHIFT + F`, click the green **check** button in the popup transport row, or run `qs -c dead-signal ipc call focus close`.
-- Write one concrete line naming your exact next step (e.g., `parser.rs:142 handle empty token list`).
+- Write one concrete line naming your exact next step (e.g., `parser.rs:142 handle empty token list`). If your block was launched from a task, that line is saved directly onto that task (`NEXT · ...` shown under the task title next time you open the popup).
+- If you finished the task during the block, toggle **Mark done** (or press **`Ctrl+D`**) to check it off on closure and automatically promote `#2` into `#1`.
 - Press **`Enter`** to save the note, start your break (proportional break in Flowtime, or short/long break in Pomodoro), and flush held notifications.
 - Press **`Shift+Enter`** to save the note and return to idle.
 - Press **`Esc`** to keep working, or click **Skip note** if you want to exit without logging one.
@@ -156,6 +160,8 @@ qs -c dead-signal ipc call focus pause                        # Pause active tim
 qs -c dead-signal ipc call focus resume                       # Resume paused timer (or start directly)
 qs -c dead-signal ipc call focus close                        # Open Ready-to-Resume closure prompt
 qs -c dead-signal ipc call focus offload                      # Toggle 2-second Thought Offload modal
+qs -c dead-signal ipc call focus addTask "Write auth tests"   # Add task to Today (or Backlog if 3/3)
+qs -c dead-signal ipc call focus tieBreak                     # Pick a Today task and launch in current mode
 qs -c dead-signal ipc call focus digest                       # Flush held notification digest now
 qs -c dead-signal ipc call focus skip                         # Skip break (or open closure during focus)
 qs -c dead-signal ipc call focus reset                        # Stop and clear active session

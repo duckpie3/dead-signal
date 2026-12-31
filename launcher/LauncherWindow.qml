@@ -196,10 +196,18 @@ PanelWindow {
           name: Pomodoro.active ? (Pomodoro.running ? "Pause focus session" : "Resume focus session") : "Start focus session",
           desc: Pomodoro.active
               ? Pomodoro.modeLabel(Pomodoro.mode) + " · " + Pomodoro.fmt(Pomodoro.secsLeft) + (Pomodoro.currentGoal !== "" ? " · " + Pomodoro.currentGoal : "")
-              : (Pomodoro.resumeNote !== "" ? "Resume: " + Pomodoro.resumeNote : "Ignition, Pomodoro, or Flowtime"),
+              : (Pomodoro.openTodayCount > 0 ? "01 · " + Pomodoro.todayTasks[0].title : (Pomodoro.resumeNote !== "" ? "Resume: " + Pomodoro.resumeNote : "Ignition, Pomodoro, or Flowtime")),
           icon: Pomodoro.isIgnition ? Icons.zap : Icons.tomato, key: Config.actionKeys.focus || "",
-          words: "pomodoro timer focus ignition flowtime work break start pause",
+          words: "pomodoro timer focus ignition flowtime work break start pause task",
           run: () => Pomodoro.toggleOrPrompt() },
+        { section: "Focus",
+          name: "Tie-break & start focus",
+          desc: Pomodoro.openTodayCount > 0
+              ? "Pick from " + Pomodoro.openTodayCount + " Today tasks and start " + Pomodoro.modeLabel(Pomodoro.mode)
+              : "Opens Start prompt when Today queue is empty",
+          icon: Icons.shuffle, key: "",
+          words: "tie break random decide pick task focus start",
+          run: () => Pomodoro.tieBreakStart("") },
         { section: "Focus",
           name: "Thought offload (quick capture)",
           desc: Pomodoro.openOffloadCount > 0 ? Pomodoro.openOffloadCount + " open thoughts · dump and return immediately" : "Dump an intrusive thought without switching workspaces",

@@ -338,10 +338,10 @@ PanelWindow {
         onOpenFocus: root.popup = "focus"
     }
 
-    // Hangs from the cell while a timer exists, otherwise from the clock.
+    // Always hangs straight under the dedicated Deep Focus cell.
     PomodoroPopup {
         bar: root
-        anchorItem: Pomodoro.active ? focusCell : clockCell
+        anchorItem: focusCell
         open: root.popup === "focus"
         onDismissed: root.close("focus")
     }
