@@ -2,7 +2,7 @@
 # Installs the Dead Signal login screen for greetd, and keeps its theme and wallpaper in step with yours.
 #
 #   sudo sh scripts/greeter.sh install     copy the config, make the state folder, write the Hyprland config
-#   sudo sh scripts/greeter.sh sync        copy your current theme and wallpaper for the login screen
+#   sudo sh scripts/greeter.sh sync        sync themes, current theme and wallpaper (and enable auto-sync)
 #
 # It never edits /etc/greetd/config.toml: `install` prints the lines to put there.
 set -eu
@@ -26,19 +26,41 @@ if [ -z "$FORMAT" ]; then
     fi
 fi
 if [ "$FORMAT" = lua ]; then HCONF=/etc/greetd/deadsignal-hyprland.lua; else HCONF=/etc/greetd/deadsignal-hyprland.conf; fi
-rm -f /etc/greetd/deadsignal-hyprland.conf /etc/greetd/deadsignal-hyprland.lua
 if command -v start-hyprland >/dev/null 2>&1; then LAUNCH="start-hyprland -- -c $HCONF"; else LAUNCH="Hyprland --config $HCONF"; fi
 USTATE=${XDG_STATE_HOME:-$HOME_DIR/.local/state}/deadsignal
 
 sync_state() {
     mkdir -p "$STATE"
-    [ -f "$USTATE/theme.json" ] && cp "$USTATE/theme.json" "$STATE/theme.json"
+    if [ -d "$SHARE" ]; then
+        mkdir -p "$SHARE/themes"
+        rm -f "$SHARE"/themes/*.json
+        cp -a "$SRC"/themes/*.json "$SHARE/themes/"
+        chmod 644 "$SHARE"/themes/*.json
+        if [ -d "$SHARE/config" ] && [ -f "$SRC/config/Themes.qml" ]; then
+            cp "$SRC/config/Themes.qml" "$SHARE/config/Themes.qml"
+            chmod 644 "$SHARE/config/Themes.qml"
+        fi
+    fi
+    if [ -f "$USTATE/theme.json" ]; then
+        cp "$USTATE/theme.json" "$STATE/theme.json"
+    elif [ ! -f "$STATE/theme.json" ]; then
+        printf '{"id":"dark"}\n' > "$STATE/theme.json"
+    fi
     if [ -f "$USTATE/wallpaper.json" ]; then
         f=$(sed -n 's/.*"file" *: *"\([^"]*\)".*/\1/p' "$USTATE/wallpaper.json")
         if [ -n "$f" ] && [ -f "$f" ]; then cp "$f" "$STATE/wallpaper"; else echo "wallpaper not found: $f" >&2; fi
     fi
-    chown -R "$GUSER": "$STATE" 2>/dev/null || echo "note: user '$GUSER' not found, set GREETD_USER" >&2
-    echo "synced theme and wallpaper from $USTATE to $STATE"
+    chown "$GUSER": "$STATE" 2>/dev/null || echo "note: user '$GUSER' not found, set GREETD_USER" >&2
+    [ -f "$STATE/greeter.json" ] && chown "$GUSER": "$STATE/greeter.json" 2>/dev/null || true
+    # Make synced theme & wallpaper files writable by the desktop user and readable by greeter,
+    # so future theme and wallpaper switches in the shell update the greeter automatically.
+    chown "$WHO:$GUSER" "$STATE/theme.json" 2>/dev/null || chown "$WHO": "$STATE/theme.json" 2>/dev/null || true
+    chmod 644 "$STATE/theme.json"
+    if [ -f "$STATE/wallpaper" ]; then
+        chown "$WHO:$GUSER" "$STATE/wallpaper" 2>/dev/null || chown "$WHO": "$STATE/wallpaper" 2>/dev/null || true
+        chmod 644 "$STATE/wallpaper"
+    fi
+    echo "synced themes, state and wallpaper from $USTATE to $STATE"
 }
 
 case "${1:-}" in
@@ -47,8 +69,10 @@ install)
     mkdir -p "$SHARE"
     cp -a "$SRC"/. "$SHARE"/
     rm -f "$SHARE"/*.tar.gz
+    chmod -R a+rX "$SHARE"
     mkdir -p "$STATE"
     chown "$GUSER": "$STATE" 2>/dev/null || echo "note: user '$GUSER' not found, set GREETD_USER" >&2
+    rm -f /etc/greetd/deadsignal-hyprland.conf /etc/greetd/deadsignal-hyprland.lua
     END="qs -p $SHARE/greeter.qml; hyprctl dispatch exit; sleep 1; pkill -x Hyprland"
     if [ "$FORMAT" = lua ]; then
         cat > "$HCONF" <<EOF
@@ -77,8 +101,8 @@ env = XDG_CACHE_HOME,/tmp/deadsignal-greeter-cache
 # Set your keyboard layout(s) here, as in your own Hyprland config:
 # input { kb_layout = us,es }
 misc {
-    disable_hyprland_logo = true
-    disable_splash_rendering = true
+    disable_hyprland_logo = true,
+    disable_splash_rendering = true,
     force_default_wallpaper = 0
 }
 animations { enabled = false }

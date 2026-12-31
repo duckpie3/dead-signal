@@ -9,10 +9,13 @@ import QtQuick
 // launcher's theme selector. Switch with the launcher (`>` then "Theme selector"), or
 //   qs -c deadsignal ipc call theme next        (bind it to Super T)
 //   qs -c deadsignal ipc call theme set light
-// The choice is remembered in ~/.local/state/deadsignal/theme.json.
+// The choice is remembered in ~/.local/state/deadsignal/theme.json and mirrored to
+// /var/lib/deadsignal-greeter/theme.json when writable (set up by scripts/greeter.sh).
 Singleton {
     id: root
 
+    readonly property bool isGreeter: Boolean(Quickshell.env("DEADSIGNAL_STATE_DIR"))
+    readonly property string greeterStateDir: Quickshell.env("DEADSIGNAL_GREETER_STATE_DIR") || "/var/lib/deadsignal-greeter"
     readonly property string stateDir: Quickshell.env("DEADSIGNAL_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/deadsignal")
     readonly property string dir: Quickshell.shellPath("themes")
 
@@ -31,6 +34,28 @@ Singleton {
 
     function readJson(text) {
         try { return JSON.parse(text); } catch (e) { return null; }
+    }
+
+    function parsePalette(raw, fallbackId) {
+        if (!raw || typeof raw !== "object") return null;
+        for (let i = 0; i < root.keys.length; i++) {
+            if (!/^#[0-9a-fA-F]{6}$/.test(raw[root.keys[i]] || "")) return null;
+        }
+        const id = typeof raw.id === "string" && raw.id !== "" ? raw.id : fallbackId;
+        const t = {
+            id: id,
+            label: typeof raw.label === "string" && raw.label !== "" ? raw.label : id,
+            order: typeof raw.order === "number" ? raw.order : 100
+        };
+        for (let i = 0; i < root.keys.length; i++) t[root.keys[i]] = raw[root.keys[i]];
+        return t;
+    }
+
+    function parseState(text) {
+        const s = root.readJson(text);
+        if (!s || typeof s !== "object") return { id: "dark", palette: null };
+        const id = typeof s.id === "string" && s.id !== "" ? s.id : "dark";
+        return { id: id, palette: root.parsePalette(s.palette, id) };
     }
 
     readonly property var fallback: {
@@ -70,11 +95,61 @@ Singleton {
     }
 
     property string current: "dark"
-    readonly property var palette: list.find(t => t.id === current) || list.find(t => t.id === "dark") || list[0]
+    property var savedPalette: null
+    property bool stateLoaded: false
+    property bool userChanged: false
+    property bool initialSynced: false
+    property bool savePending: false
+    property bool greeterSyncPending: false
+
+    // In the greeter, prefer the synced palette snapshot from theme.json so new, edited, or custom
+    // themes work immediately without reinstalling /usr/local/share/deadsignal-greeter.
+    // In the desktop shell, prefer live scanned theme files once available so edits reload live.
+    readonly property var palette: {
+        const snap = (root.savedPalette && root.savedPalette.id === root.current) ? root.savedPalette : null;
+        if (root.isGreeter && snap) return snap;
+        const match = root.list.find(t => t.id === root.current);
+        if (match) return match;
+        if (root.found.length === 0 && snap) return snap;
+        return root.list.find(t => t.id === "dark") || root.list[0];
+    }
+
+    function buildPayload(id) {
+        const p = root.list.find(t => t.id === id);
+        if (!p) return JSON.stringify({ id: id });
+        const snap = { id: p.id, label: p.label, order: p.order };
+        for (let i = 0; i < root.keys.length; i++) snap[root.keys[i]] = p[root.keys[i]];
+        return JSON.stringify({ id: p.id, palette: snap });
+    }
+
+    function syncGreeter(payload) {
+        if (root.isGreeter) return;
+        if (greeterSync.running) {
+            root.greeterSyncPending = true;
+            return;
+        }
+        greeterSync.command = [
+            "sh", "-c",
+            "f=\"$1\"; [ -w \"$f\" ] && printf '%s' \"$2\" > \"$f\"",
+            "_", root.greeterStateDir + "/theme.json", payload
+        ];
+        greeterSync.running = true;
+    }
+
+    function maybeInitialSync() {
+        if (root.isGreeter || root.initialSynced || !root.stateLoaded || root.found.length === 0) return;
+        root.initialSynced = true;
+        root.syncGreeter(root.buildPayload(root.palette.id));
+    }
 
     function set(id) {
         if (!list.some(t => t.id === id)) return;
+        root.userChanged = true;
         current = id;
+        if (save.running) {
+            root.savePending = true;
+            return;
+        }
         save.running = true;
     }
 
@@ -95,9 +170,23 @@ Singleton {
             if (d && typeof d === "object") out.push({ id: line.slice(0, tab), data: d });
         });
         root.found = out;
+        root.maybeInitialSync();
     }
 
-    Component.onCompleted: scan.running = true
+    function loadState(text) {
+        const st = root.parseState(text);
+        if (!root.userChanged) {
+            root.current = st.id;
+            root.savedPalette = st.palette;
+        }
+        root.stateLoaded = true;
+        root.maybeInitialSync();
+    }
+
+    Component.onCompleted: {
+        if (root.isGreeter) root.loadState(file.text());
+        scan.running = true;
+    }
 
     Process {
         id: scan
@@ -110,15 +199,35 @@ Singleton {
     FileView {
         id: file
         path: root.stateDir + "/theme.json"
-        onLoaded: {
-            const s = root.readJson(file.text());
-            if (s && typeof s.id === "string") root.current = s.id;
+        blockLoading: root.isGreeter
+        onLoaded: root.loadState(file.text())
+        onLoadFailed: {
+            root.stateLoaded = true;
+            root.maybeInitialSync();
         }
     }
 
     Process {
         id: save
         command: ["mkdir", "-p", root.stateDir]
-        onExited: file.setText(JSON.stringify({ id: root.current }))
+        onExited: {
+            const payload = root.buildPayload(root.current);
+            file.setText(payload);
+            root.syncGreeter(payload);
+            if (root.savePending) {
+                root.savePending = false;
+                save.running = true;
+            }
+        }
+    }
+
+    Process {
+        id: greeterSync
+        onExited: {
+            if (root.greeterSyncPending) {
+                root.greeterSyncPending = false;
+                root.syncGreeter(root.buildPayload(root.current));
+            }
+        }
     }
 }

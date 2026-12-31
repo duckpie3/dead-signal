@@ -251,8 +251,10 @@ sudo sh scripts/greeter.sh install
 That copies the config to `/usr/local/share/deadsignal-greeter`, makes `/var/lib/deadsignal-greeter` for
 the greeter's state, writes `/etc/greetd/deadsignal-hyprland.lua` (or `.conf` on Hyprland older than 0.55; force one with `FORMAT=lua` or `FORMAT=conf`) and prints the lines to add to
 `/etc/greetd/config.toml` (it never edits that file). Set your keyboard layout in the Hyprland file it wrote.
-The greeter cannot read your home, so it shows the theme and wallpaper you had when you last ran
-`sudo sh scripts/greeter.sh sync`. Run it again after changing either (or set `Config.greeterWallpaper`).
+The greeter cannot read your home, so `sudo sh scripts/greeter.sh sync` copies your themes, active theme
+and wallpaper into `/var/lib/deadsignal-greeter` and makes `theme.json` and `wallpaper` writable by your
+user. After running it once, switching themes or wallpapers in the desktop shell updates the login screen
+automatically (or set `Config.greeterWallpaper`).
 Reboot and shut down use `Config.rebootCommand` and `Config.shutdownCommand`. Keep a second TTY open
 (Ctrl+Alt+F3) the first time you reboot into it. I could not run it under a real greetd, so check that first.
 

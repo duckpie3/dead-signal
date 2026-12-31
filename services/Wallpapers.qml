@@ -269,6 +269,35 @@ Singleton {
     Process {
         id: mkdir
         command: ["mkdir", "-p", root.stateDir]
-        onExited: file.setText(JSON.stringify({ file: root.current, fit: root.fit }))
+        onExited: {
+            file.setText(JSON.stringify({ file: root.current, fit: root.fit }));
+            root.syncGreeter(root.current);
+        }
+    }
+
+    property bool greeterSyncPending: false
+
+    function syncGreeter(path) {
+        if (Boolean(Quickshell.env("DEADSIGNAL_STATE_DIR")) || !path) return;
+        if (greeterSync.running) {
+            root.greeterSyncPending = true;
+            return;
+        }
+        greeterSync.command = [
+            "sh", "-c",
+            "src=\"$1\"; dst=\"$2\"; [ -f \"$src\" ] && [ -w \"$dst\" ] && cat \"$src\" > \"$dst\"",
+            "_", path, "/var/lib/deadsignal-greeter/wallpaper"
+        ];
+        greeterSync.running = true;
+    }
+
+    Process {
+        id: greeterSync
+        onExited: {
+            if (root.greeterSyncPending) {
+                root.greeterSyncPending = false;
+                root.syncGreeter(root.current);
+            }
+        }
     }
 }
