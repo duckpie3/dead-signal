@@ -5,28 +5,33 @@ import Quickshell.Io
 import QtQuick
 import qs.config
 
-// Wallpaper list, the picker's open state, and applying a wallpaper.
+// Wallpaper list, disk thumbnail cache, the picker's open state, and applying a wallpaper.
 // The applied wallpaper is remembered in ~/.local/state/deadsignal/wallpaper.json
 // and set again when the shell starts (Config.wallpaperRestore).
 Singleton {
     id: root
 
     readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/deadsignal"
+    readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/deadsignal/wallpapers"
 
     property bool open: false
     property bool scanning: false
+    property bool generatingThumbs: false
     property var items: []                 // { path, name, bytes, res }
+    property var thumbs: ({})              // path -> cached thumbnail absolute path
     property string current: ""            // path of the wallpaper that is set
     property string fit: "fill"            // fill | fit | tile
 
     property bool applyRandomWhenScanned: false
+    property bool thumbsRescanPending: false
+    property var pendingThumbs: ({})
 
     function toggle() { open ? hide() : show(); }
     function show() { root.open = true; root.scan(); }
     function hide() { root.open = false; }
 
     function scan() {
-        scanner.running = false;
+        if (scanner.running) return;
         root.scanning = true;
         scanner.running = true;
     }
@@ -42,32 +47,112 @@ Singleton {
         return "file://" + path.split("/").map(encodeURIComponent).join("/");
     }
 
+    // Returns a file:// URL to the cached thumbnail for `path`, or "" if not yet generated.
+    function thumbUrl(path) {
+        if (!path) return "";
+        const t = root.thumbs[path];
+        return t ? root.url(t) : "";
+    }
+
     function sizeText(bytes) {
         if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
         return Math.max(1, Math.round(bytes / 1024)) + " KB";
     }
 
+    function itemsEqual(a, b) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+            if (a[i].path !== b[i].path || a[i].bytes !== b[i].bytes || a[i].res !== b[i].res)
+                return false;
+        }
+        return true;
+    }
+
+    function mapsEqual(a, b) {
+        const ak = Object.keys(a);
+        const bk = Object.keys(b);
+        if (ak.length !== bk.length) return false;
+        for (let i = 0; i < ak.length; i++) {
+            const k = ak[i];
+            if (a[k] !== b[k]) return false;
+        }
+        return true;
+    }
+
     function parse(text) {
         const out = [];
+        const nextThumbs = {};
+        let missing = 0;
         const lines = text.split("\n");
         for (let i = 0; i < lines.length; i++) {
             if (lines[i] === "") continue;
             const p = lines[i].split("\t");
+            const path = p[0];
             const dim = (p[2] || "").trim().split(" ");
+            const thumb = (p[3] || "").trim();
             out.push({
-                path: p[0],
-                name: p[0].split("/").pop(),
+                path: path,
+                name: path.split("/").pop(),
                 bytes: Number(p[1]) || 0,
                 res: dim.length === 2 ? dim[0] + "×" + dim[1] : ""
             });
+            if (thumb !== "") {
+                nextThumbs[path] = thumb;
+            } else if (root.pendingThumbs[path]) {
+                nextThumbs[path] = root.pendingThumbs[path];
+            } else if (thumbGen.running && root.thumbs[path]) {
+                nextThumbs[path] = root.thumbs[path];
+            } else {
+                missing++;
+            }
         }
-        root.items = out;
+
+        if (missing > 0) {
+            if (thumbGen.running) root.thumbsRescanPending = true;
+            else root.startThumbGen();
+        }
+
+        if (!root.mapsEqual(root.thumbs, nextThumbs))
+            root.thumbs = nextThumbs;
+        if (!root.itemsEqual(root.items, out))
+            root.items = out;
+
         root.scanning = false;
+
         if (root.applyRandomWhenScanned) {
             root.applyRandomWhenScanned = false;
             if (out.length > 0)
                 root.apply(out[Math.floor(Math.random() * out.length)].path, root.fit);
         }
+    }
+
+    function startThumbGen() {
+        if (thumbGen.running) return;
+        root.thumbsRescanPending = false;
+        root.generatingThumbs = true;
+        thumbGen.command = [
+            "sh", Quickshell.shellPath("scripts/wallpapers.sh"),
+            "thumbs", Config.wallpaperDir, root.cacheDir, root.current
+        ];
+        thumbGen.running = true;
+    }
+
+    function onThumbReady(line) {
+        const tab = line.indexOf("\t");
+        if (tab <= 0) return;
+        const path = line.slice(0, tab);
+        const thumb = line.slice(tab + 1).trim();
+        if (path === "" || thumb === "") return;
+        root.pendingThumbs[path] = thumb;
+        if (!thumbFlush.running) thumbFlush.start();
+    }
+
+    function flushThumbs() {
+        const keys = Object.keys(root.pendingThumbs);
+        if (keys.length === 0) return;
+        const merged = Object.assign({}, root.thumbs, root.pendingThumbs);
+        root.pendingThumbs = {};
+        root.thumbs = merged;
     }
 
     // Runs Config.wallpaperCommand with {file} and {fit} filled in. The command may also be a list of
@@ -101,6 +186,22 @@ Singleton {
         mkdir.running = true;
     }
 
+    // Pre-scan and warm the thumbnail cache shortly after shell boot so the first open is instant.
+    Timer {
+        id: warmup
+        interval: 400
+        running: true
+        repeat: false
+        onTriggered: if (root.items.length === 0 && !scanner.running) root.scan()
+    }
+
+    Timer {
+        id: thumbFlush
+        interval: 40
+        repeat: false
+        onTriggered: root.flushThumbs()
+    }
+
     Process {
         id: runner
         stdout: StdioCollector { onStreamFinished: if (text.trim() !== "") console.log("wallpaper: " + text.trim()) }
@@ -113,9 +214,32 @@ Singleton {
 
     Process {
         id: scanner
-        command: ["sh", Quickshell.shellPath("scripts/wallpapers.sh"), Config.wallpaperDir]
+        command: ["sh", Quickshell.shellPath("scripts/wallpapers.sh"), "scan", Config.wallpaperDir, root.cacheDir]
         stdout: StdioCollector {
             onStreamFinished: root.parse(text)
+        }
+        onExited: (code, status) => {
+            if (root.scanning) root.scanning = false;
+        }
+    }
+
+    Process {
+        id: thumbGen
+        stdout: SplitParser {
+            onRead: line => root.onThumbReady(line)
+        }
+        onExited: (code, status) => {
+            thumbFlush.stop();
+            root.flushThumbs();
+            root.generatingThumbs = false;
+            if (root.thumbsRescanPending) {
+                root.thumbsRescanPending = false;
+                let hasMissing = false;
+                for (let i = 0; i < root.items.length; i++) {
+                    if (!root.thumbs[root.items[i].path]) { hasMissing = true; break; }
+                }
+                if (hasMissing) root.startThumbGen();
+            }
         }
     }
 

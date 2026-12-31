@@ -12,11 +12,15 @@ Item {
 
     required property int index
     required property var wp
-    required property int slot             // target slot, clamped to ±5
+    required property int rawSlot          // unclamped circular distance from highlighted item
+    required property Item sharedMask      // shared chamfer mask texture from WallpaperWindow
     property bool animate: true
     property bool applied: false
+    property bool windowActive: false
     property real centerX: 0
     property real centerY: 0
+
+    readonly property int slot: Math.max(-5, Math.min(5, rawSlot))
 
     signal picked()
     signal activated()
@@ -32,6 +36,7 @@ Item {
         return arr[i] + (arr[i + 1] - arr[i]) * Math.min(1, t - i);
     }
 
+    property bool initialized: false
     property real pos: 0
     readonly property real a: Math.abs(pos)
     readonly property real hl: Math.max(0, 1 - a * 2)       // 1 on the highlighted card, 0 beside it
@@ -39,14 +44,17 @@ Item {
     onSlotChanged: {
         anim.stop();
         // A card wrapping from one end to the other jumps instead of sweeping across the screen.
-        if (!animate || Math.abs(slot - pos) > 5.5) {
+        if (!initialized || !animate || Math.abs(slot - pos) > 5.5) {
             pos = slot;
         } else {
             anim.to = slot;
             anim.start();
         }
     }
-    Component.onCompleted: pos = slot
+    Component.onCompleted: {
+        pos = slot;
+        initialized = true;
+    }
 
     NumberAnimation {
         id: anim
@@ -54,6 +62,47 @@ Item {
         property: "pos"
         duration: Theme.reduceMotion ? 0 : 380
         easing.type: Easing.OutQuart
+    }
+
+    // Load cached thumbnails for visible cards plus a ±5 preload buffer while the window is open.
+    readonly property string thumbPath: card.wp ? (Wallpapers.thumbs[card.wp.path] || "") : ""
+    readonly property string thumbUrl: thumbPath !== "" ? Wallpapers.url(thumbPath) : ""
+    readonly property bool inWindow: card.initialized && card.windowActive && (Math.abs(card.rawSlot) <= 5 || card.a < 4.2)
+    readonly property bool usingThumb: thumbUrl !== ""
+    property bool allowFallback: !Wallpapers.generatingThumbs
+
+    // On a cold cache, wait briefly for the prioritized thumbnailer before falling back to the full file.
+    Timer {
+        id: fallbackTimer
+        interval: 350
+        onTriggered: card.allowFallback = true
+    }
+
+    onInWindowChanged: {
+        if (!inWindow) {
+            fallbackTimer.stop();
+        } else if (thumbUrl === "" && Wallpapers.generatingThumbs) {
+            allowFallback = false;
+            fallbackTimer.restart();
+        } else {
+            allowFallback = true;
+        }
+    }
+
+    Connections {
+        target: Wallpapers
+        function onGeneratingThumbsChanged() {
+            if (!Wallpapers.generatingThumbs) {
+                fallbackTimer.stop();
+                card.allowFallback = true;
+            }
+        }
+    }
+
+    readonly property string imageSource: {
+        if (!card.inWindow || !card.wp) return "";
+        if (card.usingThumb) return card.thumbUrl;
+        return card.allowFallback ? Wallpapers.url(card.wp.path) : "";
     }
 
     width: 336
@@ -69,6 +118,7 @@ Item {
     Chamfer {
         anchors.fill: parent
         cut: 12
+        animateColor: false
         fillColor: Qt.tint(Theme.steel, Qt.rgba(Theme.ash.r, Theme.ash.g, Theme.ash.b, card.hl))
     }
 
@@ -87,18 +137,12 @@ Item {
             asynchronous: true
             cache: true
             smooth: true
+            autoTransform: true
             fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(672, 672)
-            source: card.a < 4.2 ? Wallpapers.url(card.wp.path) : ""
-        }
-
-        // Chamfered mask for the picture.
-        Item {
-            id: mask
-            anchors.fill: parent
-            visible: false
-            layer.enabled: true
-            Chamfer { anchors.fill: parent; cut: 11; fillColor: "white" }
+            // Cached thumbnails are pre-scaled (<=768px) so natural size avoids CPU rescaling
+            // and shares QQuickPixmapCache directly with the backdrop preview.
+            sourceSize: card.usingThumb ? Qt.size(0, 0) : Qt.size(768, 768)
+            source: card.imageSource
         }
 
         MultiEffect {
@@ -106,13 +150,14 @@ Item {
             source: img
             autoPaddingEnabled: false
             maskEnabled: true
-            maskSource: mask
+            maskSource: card.sharedMask
         }
 
         // Flat dim that grows with distance.
         Chamfer {
             anchors.fill: parent
             cut: 11
+            animateColor: false
             fillColor: Theme.dim(card.tab(card.dim, card.a))
         }
     }

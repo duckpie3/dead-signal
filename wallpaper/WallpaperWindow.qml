@@ -14,12 +14,19 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
-    readonly property bool shown: Wallpapers.open
-        && (Hyprland.focusedMonitor === null || Hyprland.monitorFor(modelData) === Hyprland.focusedMonitor)
+    readonly property bool isFocusedScreen: Hyprland.focusedMonitor === null
+        || Hyprland.monitorFor(modelData) === Hyprland.focusedMonitor
+    readonly property bool shown: Wallpapers.open && isFocusedScreen
+
+    // Only instantiate the card pool on monitors that have been focused/opened.
+    property bool everActive: false
+    Component.onCompleted: if (isFocusedScreen) everActive = true
+    onIsFocusedScreenChanged: if (isFocusedScreen) everActive = true
 
     property real showP: 0
     onShownChanged: {
         if (shown) {
+            everActive = true;
             win.scale = Wallpapers.fit;
             win.jumpToCurrent();
             keys.forceActiveFocus();
@@ -60,6 +67,7 @@ PanelWindow {
     readonly property var items: Wallpapers.items
     readonly property int count: items.length
     property int sel: 0
+    property string selPath: ""
     property string scale: "fill"
     property bool applied: false           // shows APPLIED until the selection moves
     property bool animate: false
@@ -74,20 +82,51 @@ PanelWindow {
         for (let k = 0; k < win.count; k++)
             if (win.items[k].path === Wallpapers.current) { i = k; break; }
         win.sel = i;
+        win.selPath = win.count > 0 ? win.items[i].path : "";
         win.applied = false;
         Qt.callLater(() => { win.animate = true; });
     }
 
-    onCountChanged: if (shown) win.jumpToCurrent()
+    // Keep selection aligned with the active wallpaper while closed, or preserve the user's
+    // current highlight if a background rescan updates the list while open.
+    function syncSelection() {
+        if (win.count === 0) {
+            win.sel = 0;
+            win.selPath = "";
+            return;
+        }
+        if (win.shown && win.selPath !== "") {
+            for (let k = 0; k < win.count; k++) {
+                if (win.items[k].path === win.selPath) {
+                    win.animate = false;
+                    win.sel = k;
+                    Qt.callLater(() => { win.animate = true; });
+                    return;
+                }
+            }
+        }
+        win.jumpToCurrent();
+    }
+
+    onItemsChanged: win.syncSelection()
+    Connections {
+        target: Wallpapers
+        function onCurrentChanged() {
+            if (!win.shown) win.jumpToCurrent();
+        }
+    }
 
     function go(delta) {
         if (count === 0) return;
         win.sel = ((win.sel + delta) % count + count) % count;
+        win.selPath = win.items[win.sel].path;
         win.applied = false;
     }
 
     function pick(i) {
-        win.sel = i;
+        if (count === 0) return;
+        win.sel = Math.max(0, Math.min(count - 1, i));
+        win.selPath = win.items[win.sel].path;
         win.applied = false;
     }
 
@@ -144,49 +183,128 @@ PanelWindow {
         }
 
         // Double-buffered preview of the highlighted wallpaper for smooth crossfades.
+        // Crossfades instantaneously via the pre-cached thumbnail (already in QQuickPixmapCache
+        // from the carousel), then upgrades silently to full screen resolution once settled.
         Rectangle { anchors.fill: parent; color: Theme.stage }
         Item {
             id: bgCrossfade
             anchors.fill: parent
-            property int activeSlot: 0
-            property string targetUrl: win.cur ? Wallpapers.url(win.cur.path) : ""
 
-            Component.onCompleted: {
-                if (targetUrl !== "") bg0.source = targetUrl;
-            }
-            onTargetUrlChanged: {
-                if (targetUrl === "") return;
-                const next = activeSlot === 0 ? 1 : 0;
-                if (next === 0) bg0.source = targetUrl;
-                else bg1.source = targetUrl;
-                // If already ready/cached, switch immediately; otherwise wait for Image.Ready.
+            readonly property string curPath: win.visible && win.cur ? win.cur.path : ""
+            readonly property string fullUrl: curPath !== "" ? Wallpapers.url(curPath) : ""
+            readonly property string thumbPath: curPath !== "" ? (Wallpapers.thumbs[curPath] || "") : ""
+            readonly property string thumbUrl: thumbPath !== "" ? Wallpapers.url(thumbPath) : ""
+            readonly property bool useThumbFast: thumbUrl !== "" && win.scale !== "tile"
+
+            readonly property int screenMax: Math.max(win.width, win.height, win.modelData ? Math.max(win.modelData.width, win.modelData.height) : 1920)
+            property int activeSlot: 0
+            property string targetUrl: ""
+            property bool targetIsThumb: false
+
+            function loadFast(url, isThumb) {
+                targetUrl = url;
+                targetIsThumb = isThumb;
+                if (url === "") {
+                    bg0.source = "";
+                    bg1.source = "";
+                    return;
+                }
+                if (String(bg0.source) === url && bg0.isThumb === isThumb && bg0.status === Image.Ready) {
+                    activeSlot = 0;
+                    return;
+                }
+                if (String(bg1.source) === url && bg1.isThumb === isThumb && bg1.status === Image.Ready) {
+                    activeSlot = 1;
+                    return;
+                }
+                const fresh = String(bg0.source) === "" && String(bg1.source) === "";
+                const next = fresh ? activeSlot : (activeSlot === 0 ? 1 : 0);
                 const img = next === 0 ? bg0 : bg1;
+                img.isThumb = isThumb;
+                img.sourceSize = isThumb || win.scale === "tile"
+                    ? Qt.size(0, 0)
+                    : Qt.size(screenMax, screenMax);
+                img.source = url;
                 if (img.status === Image.Ready) activeSlot = next;
+            }
+
+            Timer {
+                id: hiResTimer
+                interval: 120
+                onTriggered: {
+                    if (bgCrossfade.curPath === "") return;
+                    if (bgCrossfade.useThumbFast) {
+                        bgHiRes.source = bgCrossfade.fullUrl;
+                    } else {
+                        bgCrossfade.loadFast(bgCrossfade.fullUrl, false);
+                    }
+                }
+            }
+
+            function scheduleUpdate() {
+                hiResTimer.stop();
+                if (curPath === "") {
+                    loadFast("", false);
+                    bgHiRes.source = "";
+                    return;
+                }
+                if (useThumbFast) {
+                    loadFast(thumbUrl, true);
+                    if (String(bgHiRes.source) !== fullUrl) hiResTimer.restart();
+                } else {
+                    bgHiRes.source = "";
+                    hiResTimer.restart();
+                }
+            }
+
+            onCurPathChanged: scheduleUpdate()
+            onThumbUrlChanged: if (curPath !== "" && useThumbFast && (!targetIsThumb || targetUrl !== thumbUrl)) scheduleUpdate()
+            Connections {
+                target: win
+                function onScaleChanged() { bgCrossfade.scheduleUpdate(); }
             }
 
             Image {
                 id: bg0
                 anchors.fill: parent
                 asynchronous: true
-                cache: false
-                opacity: bgCrossfade.activeSlot === 0 && win.cur !== null ? 1 : 0
+                cache: true
+                autoTransform: true
+                property bool isThumb: false
+                opacity: bgCrossfade.activeSlot === 0 && bgCrossfade.curPath !== "" ? 1 : 0
                 fillMode: win.scale === "fill" ? Image.PreserveAspectCrop
                         : win.scale === "fit" ? Image.PreserveAspectFit : Image.Tile
-                sourceSize: win.scale === "tile" ? Qt.size(0, 0) : Qt.size(Math.max(win.width, win.height), Math.max(win.width, win.height))
-                onStatusChanged: if (status === Image.Ready && String(source) === bgCrossfade.targetUrl) bgCrossfade.activeSlot = 0
+                onStatusChanged: if (status === Image.Ready && String(source) === bgCrossfade.targetUrl && isThumb === bgCrossfade.targetIsThumb) bgCrossfade.activeSlot = 0
                 Behavior on opacity { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
             }
             Image {
                 id: bg1
                 anchors.fill: parent
                 asynchronous: true
-                cache: false
-                opacity: bgCrossfade.activeSlot === 1 && win.cur !== null ? 1 : 0
+                cache: true
+                autoTransform: true
+                property bool isThumb: false
+                opacity: bgCrossfade.activeSlot === 1 && bgCrossfade.curPath !== "" ? 1 : 0
                 fillMode: win.scale === "fill" ? Image.PreserveAspectCrop
                         : win.scale === "fit" ? Image.PreserveAspectFit : Image.Tile
-                sourceSize: win.scale === "tile" ? Qt.size(0, 0) : Qt.size(Math.max(win.width, win.height), Math.max(win.width, win.height))
-                onStatusChanged: if (status === Image.Ready && String(source) === bgCrossfade.targetUrl) bgCrossfade.activeSlot = 1
+                onStatusChanged: if (status === Image.Ready && String(source) === bgCrossfade.targetUrl && isThumb === bgCrossfade.targetIsThumb) bgCrossfade.activeSlot = 1
                 Behavior on opacity { NumberAnimation { duration: Theme.animSlow; easing.type: Easing.OutCubic } }
+            }
+            Image {
+                id: bgHiRes
+                anchors.fill: parent
+                asynchronous: true
+                cache: true
+                autoTransform: true
+                fillMode: win.scale === "fill" ? Image.PreserveAspectCrop
+                        : win.scale === "fit" ? Image.PreserveAspectFit : Image.Tile
+                sourceSize: Qt.size(bgCrossfade.screenMax, bgCrossfade.screenMax)
+                readonly property bool matchesCurrent: bgCrossfade.useThumbFast
+                    && bgCrossfade.fullUrl !== ""
+                    && String(source) === bgCrossfade.fullUrl
+                    && status === Image.Ready
+                opacity: matchesCurrent ? (bgCrossfade.activeSlot === 0 ? bg0.opacity : bg1.opacity) : 0
+                visible: opacity > 0
             }
         }
         Rectangle { anchors.fill: parent; color: Theme.dim(0.8) }
@@ -231,7 +349,7 @@ PanelWindow {
 
             Lb { text: "Scale"; anchors.verticalCenter: parent.verticalCenter }
             Row {
-                spacing: 1
+                spacing: 5
                 Repeater {
                     model: win.scales
                     ModeTab {
@@ -244,20 +362,32 @@ PanelWindow {
             }
         }
 
+        // Single shared chamfer mask texture for all carousel cards (avoids 1 FBO per wallpaper).
+        Item {
+            id: cardMask
+            width: 334
+            height: 187
+            visible: false
+            layer.enabled: true
+            Chamfer { anchors.fill: parent; cut: 11; animateColor: false; fillColor: "white" }
+        }
+
         // ── Carousel ──────────────────────────────────────
         Repeater {
-            model: win.count
+            model: win.everActive ? win.count : 0
 
             WallCard {
                 // `index` comes from the Repeater into WallCard's own required property.
                 wp: win.items[index]
-                slot: {
+                rawSlot: {
                     let v = ((index - win.sel) % win.count + win.count) % win.count;
                     if (v > win.count / 2) v -= win.count;
-                    return Math.max(-5, Math.min(5, v));
+                    return v;
                 }
+                sharedMask: cardMask
                 animate: win.animate
                 applied: wp.path === Wallpapers.current
+                windowActive: win.visible
                 centerX: win.cx
                 centerY: win.cy
                 onPicked: win.pick(index)

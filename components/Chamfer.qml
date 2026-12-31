@@ -10,10 +10,14 @@ Shape {
     property real cut: Theme.cut
     property real cutTL: cut               // top-left cut, defaults to `cut`
     property real cutBR: cut               // bottom-right cut, defaults to `cut`
+    property bool animateColor: true
 
     preferredRendererType: Shape.CurveRenderer
 
-    Behavior on fillColor { ColorAnimation { duration: Theme.animMs } }
+    Behavior on fillColor {
+        enabled: root.animateColor
+        ColorAnimation { duration: Theme.animMs }
+    }
 
     ShapePath {
         fillColor: root.fillColor
