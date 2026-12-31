@@ -305,7 +305,7 @@ Popup {
                                     } else {
                                         root.replyTarget = row.modelData;
                                         replyInput.text = "";
-                                        replyInput.forceActiveFocus();
+                                        Qt.callLater(() => root.focusField(replyInput));
                                     }
                                 }
                             }
@@ -343,18 +343,31 @@ Popup {
                                     Chamfer { anchors.fill: parent; cut: 3; fillColor: replyInput.activeFocus ? Theme.teal : Theme.steel }
                                     Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 2; fillColor: Theme.bg }
 
+                                    HoverHandler { cursorShape: Qt.IBeamCursor }
+                                    TapHandler {
+                                        onPressedChanged: if (pressed) root.focusField(replyInput)
+                                    }
+
                                     TextInput {
                                         id: replyInput
                                         anchors.fill: parent
                                         anchors.leftMargin: 8
                                         anchors.rightMargin: 8
                                         verticalAlignment: TextInput.AlignVCenter
+                                        activeFocusOnPress: true
+                                        selectByMouse: true
                                         color: Theme.ivory
                                         selectionColor: Theme.steel
                                         selectedTextColor: Theme.ivory
                                         font.family: Theme.mono
                                         font.pixelSize: 11
                                         clip: true
+
+                                        cursorDelegate: Rectangle {
+                                            width: 2
+                                            color: Theme.teal
+                                            visible: replyInput.activeFocus
+                                        }
 
                                         Text {
                                             visible: replyInput.text === ""

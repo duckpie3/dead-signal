@@ -191,6 +191,15 @@ ShellRoot {
         function current(): string { return Themes.palette.id; }
     }
 
+    // Bar popups:
+    //   qs -c dead-signal ipc call bar popup telemetry|clock|media|focus|notifs|audio|net|bluetooth|battery|display|record|session
+    IpcHandler {
+        target: "bar"
+        function popup(name: string): void { BarState.open(name); }
+        function toggle(name: string): void { BarState.toggle(name); }
+        function close(): void { BarState.close(); }
+    }
+
     // Deep Focus Engine:
     //   bind = SUPER, F, exec, qs -c dead-signal ipc call focus toggle
     //   bind = SUPER SHIFT, O, exec, qs -c dead-signal ipc call focus offload

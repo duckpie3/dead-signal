@@ -22,6 +22,12 @@ PopupWindow {
 
     signal dismissed()
 
+    // Ensure the Wayland popup backing window is activated before giving QML focus to a field.
+    function focusField(item) {
+        if (root._backingWindow) root._backingWindow.requestActivate();
+        if (item) item.forceActiveFocus();
+    }
+
     anchor.item: root.anchorItem
     // Opens below a top bar, above a bottom bar.
     anchor.edges: (Config.barAtBottom ? Edges.Top : Edges.Bottom) | Edges.Right

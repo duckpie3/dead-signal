@@ -27,6 +27,7 @@ PanelWindow {
     color: "transparent"
 
     WlrLayershell.namespace: "deadsignal"
+    WlrLayershell.keyboardFocus: root.popup !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // Only the bar itself takes pointer input; the margin around it is click-through.
     mask: Region { item: frame }
@@ -52,6 +53,17 @@ PanelWindow {
         function onOpenCenterRequested() {
             if (Hyprland.focusedMonitor === null || Hyprland.monitorFor(root.screen) === Hyprland.focusedMonitor) {
                 root.popup = "notifs";
+            }
+        }
+    }
+
+    Connections {
+        target: BarState
+        function onPopupAction(action, name) {
+            if (Hyprland.focusedMonitor === null || Hyprland.monitorFor(root.screen) === Hyprland.focusedMonitor) {
+                if (action === "close") root.popup = "";
+                else if (action === "open") root.popup = name;
+                else if (action === "toggle") root.toggle(name);
             }
         }
     }
