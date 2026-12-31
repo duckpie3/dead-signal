@@ -25,6 +25,16 @@ Singleton {
     // The backdrop colour at a given opacity, for dimming layers.
     function dim(alpha) { return Qt.rgba(stage.r, stage.g, stage.b, alpha); }
 
+    // Linearly blend two colours (t = 0 → a, t = 1 → b).
+    function mix(a, b, t) {
+        return Qt.rgba(
+            a.r + (b.r - a.r) * t,
+            a.g + (b.g - a.g) * t,
+            a.b + (b.b - a.b) * t,
+            a.a + (b.a - a.a) * t
+        );
+    }
+
     // Type
     readonly property string mono: "JetBrains Mono"
     readonly property string sans: "IBM Plex Sans"

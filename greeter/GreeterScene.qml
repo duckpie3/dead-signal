@@ -236,7 +236,7 @@ FocusScope {
 
             Lb { text: "Account"; anchors.verticalCenter: parent.verticalCenter }
             Row {
-                spacing: 1
+                spacing: 5
                 anchors.verticalCenter: parent.verticalCenter
                 Repeater {
                     model: GreeterState.users
@@ -261,7 +261,7 @@ FocusScope {
 
         Lb { text: "Session"; anchors.verticalCenter: parent.verticalCenter }
         Row {
-            spacing: 1
+            spacing: 5
             anchors.verticalCenter: parent.verticalCenter
             Repeater {
                 model: GreeterState.sessions

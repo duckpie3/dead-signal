@@ -277,14 +277,16 @@ Popup {
                 Behavior on opacity { NumberAnimation { duration: Theme.animMs } }
 
                 Row {
-                    spacing: 1
+                    spacing: 6
                     ModeTab {
                         label: "Custom times"
+                        accent: Theme.brass
                         active: NightLight.schedMode === "custom"
                         onClicked: NightLight.setSchedule({ mode: "custom" })
                     }
                     ModeTab {
                         label: "Sunset → sunrise"
+                        accent: Theme.brass
                         active: NightLight.schedMode === "sun"
                         onClicked: NightLight.setSchedule({ mode: "sun" })
                     }

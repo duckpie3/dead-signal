@@ -144,6 +144,8 @@ Popup {
             ModeTab {
                 Layout.preferredWidth: 84
                 label: Bt.scanning ? "Stop" : "Scan"
+                active: Bt.scanning
+                accent: Theme.teal
                 onClicked: Bt.setScan(!Bt.scanning)
             }
         }

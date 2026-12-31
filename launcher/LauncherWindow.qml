@@ -629,13 +629,18 @@ PanelWindow {
 
                     Row {
                         visible: !win.flight || win.flightExpanded
-                        spacing: 1
+                        spacing: 4
                         Repeater {
                             model: win.modes
                             ModeTab {
                                 required property string modelData
+                                hPad: 8
                                 label: win.tabNames[modelData]
                                 active: win.mode === modelData
+                                accent: modelData === "calc" ? Theme.brass
+                                      : (modelData === "clip" || modelData === "win") ? Theme.teal
+                                      : modelData === "emoji" ? Theme.ash
+                                      : Theme.copper
                                 onClicked: win.setMode(modelData)
                             }
                         }

@@ -16,37 +16,6 @@ Popup {
         function onPresentChanged() { if (!Media.present) root.dismissed() }
     }
 
-    component PlayerTab: Item {
-        id: tab
-        property var player
-        readonly property bool active: Media.current === player
-
-        Layout.fillWidth: true
-        implicitHeight: 24
-
-        Rectangle { anchors.fill: parent; color: tab.active || tabMouse.containsMouse ? Theme.steel : "transparent"; opacity: tab.active ? 1 : 0.6 }
-        Rectangle { visible: tab.active; width: parent.width; height: 2; color: Theme.copper }
-
-        Row {
-            anchors.centerIn: parent
-            spacing: 7
-            Rectangle {
-                width: 4; height: 4
-                anchors.verticalCenter: parent.verticalCenter
-                color: tab.player && tab.player.isPlaying ? Theme.teal : Theme.steel
-            }
-            Lb { text: tab.player ? tab.player.identity : ""; color: tab.active ? Theme.ivory : Theme.dust }
-        }
-
-        MouseArea {
-            id: tabMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: Media.pick(tab.player)
-        }
-    }
-
     PopupHeader {
         title: "Media"
         tint: Theme.teal
@@ -61,11 +30,25 @@ Popup {
         Layout.leftMargin: 16
         Layout.rightMargin: 16
         Layout.bottomMargin: 12
-        spacing: 1
+        spacing: 6
 
         Repeater {
             model: Media.players
-            PlayerTab { required property var modelData; player: modelData }
+            ModeTab {
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                implicitHeight: 28
+                cut: 4
+                label: modelData ? modelData.identity : ""
+                active: Media.current === modelData
+                accent: Theme.teal
+                showLed: true
+                ledCustom: true
+                ledColor: modelData && modelData.isPlaying ? Theme.teal : Theme.steel
+                ledActive: !!(modelData && modelData.isPlaying)
+                onClicked: Media.pick(modelData)
+            }
         }
     }
 

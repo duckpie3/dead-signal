@@ -378,22 +378,27 @@ PanelWindow {
         visible: !win.picking
         anchors.horizontalCenter: parent.horizontalCenter
         y: 24
-        width: tabs.implicitWidth + 12
-        height: 36
+        width: tabs.implicitWidth + 16
+        height: 38
 
         Chamfer { anchors.fill: parent; cut: 7; fillColor: Theme.steel }
         Chamfer { anchors.fill: parent; anchors.margins: 1; cut: 6; fillColor: Theme.bg }
         Row {
             id: tabs
             anchors.centerIn: parent
-            spacing: 1
-            Repeater {
-                model: [{ id: "region", label: "Region" }, { id: "screen", label: "Screen" }, { id: "window", label: "Window" }]
-                ModeTab {
-                    required property var modelData
-                    label: modelData.label
-                    active: win.mode === modelData.id
-                    onClicked: win.setMode(modelData.id)
+            spacing: 8
+            Row {
+                spacing: 4
+                Repeater {
+                    model: [{ id: "region", label: "Region" }, { id: "screen", label: "Screen" }, { id: "window", label: "Window" }]
+                    ModeTab {
+                        required property var modelData
+                        hPad: 8
+                        label: modelData.label
+                        active: win.mode === modelData.id
+                        accent: win.recording ? Theme.rust : Theme.copper
+                        onClicked: win.setMode(modelData.id)
+                    }
                 }
             }
             Rectangle {
@@ -405,13 +410,15 @@ PanelWindow {
             }
             Row {
                 visible: win.recording
-                spacing: 1
+                spacing: 4
                 Repeater {
                     model: [{ id: "system", label: "Sys" }, { id: "mic", label: "Mic" }, { id: "none", label: "Mute" }]
                     ModeTab {
                         required property var modelData
+                        hPad: 8
                         label: modelData.label
                         active: Recorder.audioMode === modelData.id
+                        accent: Theme.teal
                         onClicked: Recorder.setAudio(modelData.id)
                     }
                 }

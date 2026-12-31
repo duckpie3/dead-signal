@@ -131,7 +131,7 @@ Popup {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 1
+            spacing: 5
 
             Repeater {
                 model: root.profiles.filter(p => p.value !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
@@ -139,8 +139,12 @@ Popup {
                 ModeTab {
                     required property var modelData
                     Layout.fillWidth: true
+                    hPad: 6
                     label: modelData.label
                     active: PowerProfiles.profile === modelData.value
+                    accent: modelData.value === PowerProfile.PowerSaver ? Theme.sage
+                          : modelData.value === PowerProfile.Performance ? Theme.copper
+                          : Theme.brass
                     onClicked: PowerProfiles.profile = modelData.value
                 }
             }

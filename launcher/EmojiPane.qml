@@ -37,29 +37,21 @@ ColumnLayout {
         Layout.leftMargin: 14
         Layout.rightMargin: 14
         Layout.topMargin: 10
-        spacing: 1
+        spacing: 4
         opacity: root.query !== "" ? 0.35 : 1
 
         Repeater {
             model: Emoji.categories
-            Item {
-                id: tab
+            ModeTab {
                 required property var modelData
-                readonly property bool active: root.query === "" && root.cat === modelData.id
-                implicitWidth: 30
+                implicitWidth: 32
                 implicitHeight: 28
-
-                Rectangle { anchors.fill: parent; color: tab.active || tabMouse.containsMouse ? Theme.steel : "transparent" }
-                Rectangle { visible: tab.active; width: parent.width; height: 2; color: Theme.copper }
-                Glyph { anchors.centerIn: parent; path: tab.modelData.icon; size: 15; color: tab.active ? Theme.ivory : Theme.ash }
-
-                MouseArea {
-                    id: tabMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.catPicked(tab.modelData.id)
-                }
+                cut: 4
+                icon: modelData.icon
+                iconSize: 15
+                showLed: false
+                active: root.query === "" && root.cat === modelData.id
+                onClicked: root.catPicked(modelData.id)
             }
         }
         Item { Layout.fillWidth: true }

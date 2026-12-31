@@ -65,13 +65,16 @@ Popup {
         spacing: 8
 
         Row {
-            spacing: 1
+            spacing: 5
             Repeater {
                 model: ["ALL", "MSG", "SYS"]
                 ModeTab {
                     required property string modelData
-                    label: modelData + "  " + String(root.count(modelData)).padStart(2, "0")
+                    hPad: 8
+                    label: modelData
+                    sub: String(root.count(modelData)).padStart(2, "0")
                     active: root.filter === modelData
+                    accent: modelData === "MSG" ? Theme.teal : Theme.copper
                     onClicked: root.filter = modelData
                 }
             }
@@ -82,9 +85,9 @@ Popup {
         Lb { text: "DND" }
 
         Row {
-            spacing: 1
-            ModeTab { label: "Off"; active: !Notifs.dnd; onClicked: Notifs.dnd = false }
-            ModeTab { label: "On"; active: Notifs.dnd; onClicked: Notifs.dnd = true }
+            spacing: 4
+            ModeTab { label: "Off"; hPad: 8; showLed: false; active: !Notifs.dnd; onClicked: Notifs.dnd = false }
+            ModeTab { label: "On"; hPad: 8; showLed: false; accent: Theme.brass; active: Notifs.dnd; onClicked: Notifs.dnd = true }
         }
     }
 
@@ -124,14 +127,19 @@ Popup {
         }
 
         Row {
-            spacing: 1
+            spacing: 4
             ModeTab {
                 label: "Off"
+                hPad: 8
+                showLed: false
                 active: !Notifs.digestEnabled
                 onClicked: Pomodoro.requestGuardSetting("digestEnabled", false, "Disable scheduled digests")
             }
             ModeTab {
                 label: "On"
+                hPad: 8
+                showLed: false
+                accent: Theme.brass
                 active: Notifs.digestEnabled
                 onClicked: Pomodoro.requestGuardSetting("digestEnabled", true, "Enable scheduled digests")
             }
